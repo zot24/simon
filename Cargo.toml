@@ -1,0 +1,31 @@
+[workspace]
+members = ["crates/*"]
+resolver = "3"
+
+[workspace.package]
+edition = "2024"
+rust-version = "1.86"
+version = "0.1.0"
+license = "MIT OR Apache-2.0"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2.0"
+postcard = { version = "1.1", features = ["use-std"] }
+sysinfo = "0.39"
+clap = { version = "4.6", features = ["derive"] }
+owo-colors = "4.3"
+criterion = { version = "0.8", default-features = false, features = ["cargo_bench_support"] }
+arc-swap = "1.9"
+libc = "0.2"
+
+simon-plugin-api = { path = "crates/simon-plugin-api" }
+simon-core = { path = "crates/simon-core" }
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+
+[profile.release]
+strip = true
+lto = "thin"

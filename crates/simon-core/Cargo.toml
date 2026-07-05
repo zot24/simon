@@ -1,0 +1,30 @@
+[package]
+name = "simon-core"
+description = "The simon engine: collectors, enrichers, actors, tick loop, event bus"
+edition.workspace = true
+rust-version.workspace = true
+version.workspace = true
+license.workspace = true
+
+[dependencies]
+simon-plugin-api = { workspace = true, features = ["json"] }
+sysinfo = { workspace = true }
+arc-swap = { workspace = true }
+thiserror = { workspace = true }
+serde_json = { workspace = true }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+libc = { workspace = true }
+
+[dev-dependencies]
+simon-plugin-api = { workspace = true, features = ["json", "wire"] }
+criterion = { workspace = true }
+
+[[bench]]
+name = "tick"
+harness = false
+
+# unsafe is allowed here only for cfg(macos) syscalls (sysctlbyname, kill),
+# each with a SAFETY comment. Everything else follows the workspace deny.
+[lints.rust]
+unsafe_code = "allow"

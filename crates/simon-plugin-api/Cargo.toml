@@ -1,0 +1,24 @@
+[package]
+name = "simon-plugin-api"
+description = "Stable contract crate for the simon ecosystem: data types and plugin traits"
+edition.workspace = true
+rust-version.workspace = true
+version.workspace = true
+license.workspace = true
+
+[features]
+default = []
+json = ["dep:serde_json"]
+wire = ["dep:postcard"]
+
+[dependencies]
+serde = { workspace = true }
+thiserror = { workspace = true }
+serde_json = { workspace = true, optional = true }
+postcard = { workspace = true, optional = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }
+
+[lints]
+workspace = true

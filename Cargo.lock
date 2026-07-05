@@ -630,10 +630,20 @@ name = "simon-cli"
 version = "0.1.0"
 dependencies = [
  "clap",
+ "libc",
  "owo-colors",
  "serde_json",
+ "simon-client",
  "simon-core",
  "simon-plugin-api",
+]
+
+[[package]]
+name = "simon-client"
+version = "0.1.0"
+dependencies = [
+ "simon-plugin-api",
+ "thiserror",
 ]
 
 [[package]]
@@ -647,6 +657,17 @@ dependencies = [
  "simon-plugin-api",
  "sysinfo",
  "thiserror",
+]
+
+[[package]]
+name = "simon-daemon"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "libc",
+ "simon-client",
+ "simon-core",
+ "simon-plugin-api",
 ]
 
 [[package]]

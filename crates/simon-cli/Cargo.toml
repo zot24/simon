@@ -12,10 +12,15 @@ path = "src/main.rs"
 
 [dependencies]
 simon-core = { workspace = true }
-simon-plugin-api = { workspace = true }
+simon-client = { workspace = true }
+simon-plugin-api = { workspace = true, features = ["wire"] }
 clap = { workspace = true }
 owo-colors = { workspace = true }
 serde_json = { workspace = true }
 
-[lints]
-workspace = true
+[target.'cfg(unix)'.dependencies]
+libc = { workspace = true }
+
+# unsafe only for the SIGPIPE reset in main(), with a SAFETY comment.
+[lints.rust]
+unsafe_code = "allow"

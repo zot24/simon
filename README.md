@@ -6,7 +6,9 @@
 
 ## Status
 
-✅ **Phase 1 implemented** — core engine + plugin API + CLI. Phases 2–4 (daemon, web dashboard, menu bar/MCP) are designed in docs, not yet built.
+✅ **Phase 1 implemented** — core engine + plugin API + CLI.
+✅ **Phase 2 implemented** — `simond` daemon + `simon-client` + `simon --daemon` (see [crates/simon-daemon/README.md](crates/simon-daemon/README.md)).
+Phases 3–4 (web dashboard, menu bar/MCP) are designed in docs, not yet built.
 
 ## Quickstart
 
@@ -17,6 +19,9 @@ cargo build --release
 ./target/release/simon quit Slack # graceful quit (asks first; --force to insist)
 ./target/release/simon json       # full snapshot for scripts
 ./target/release/simon --all      # include system items (read-only)
+
+./target/release/simond &         # share one engine across clients…
+./target/release/simon --daemon   # …every command works against it
 ```
 
 Numbers you can trust: group totals match `ps` aggregation within ~10%; a

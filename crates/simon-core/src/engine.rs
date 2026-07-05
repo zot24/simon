@@ -139,10 +139,9 @@ impl Engine {
     }
 
     fn tick_inner(&mut self, force: bool) {
-        self.seq += 1;
         let now = Instant::now();
 
-        let mut metrics: Vec<Metric> = Vec::new();
+        let mut collected_any = false;
         for slot in &mut self.collectors {
             let due = force
                 || slot
@@ -150,13 +149,14 @@ impl Engine {
                     .is_none_or(|t| now.duration_since(t) >= slot.collector.interval_hint());
             if due {
                 let ctx = CollectCtx {
-                    seq: self.seq,
+                    seq: self.seq + 1,
                     since_last: slot.last_run.map_or(Duration::ZERO, |t| now.duration_since(t)),
                 };
                 match slot.collector.collect(&ctx) {
                     Ok(m) => {
                         slot.cached = m;
                         slot.last_run = Some(now);
+                        collected_any = true;
                     }
                     Err(e) => {
                         // A failing collector never poisons the snapshot:
@@ -165,6 +165,16 @@ impl Engine {
                     }
                 }
             }
+        }
+        if !collected_any {
+            // Nothing new — don't burn CPU re-enriching and re-publishing
+            // identical state (run loops poll faster than any interval hint).
+            return;
+        }
+        self.seq += 1;
+
+        let mut metrics: Vec<Metric> = Vec::new();
+        for slot in &self.collectors {
             metrics.extend(slot.cached.iter().cloned());
         }
 

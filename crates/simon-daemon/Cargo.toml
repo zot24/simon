@@ -1,0 +1,25 @@
+[package]
+name = "simon-daemon"
+description = "simond: serves one simon engine to many clients over a Unix socket"
+edition.workspace = true
+rust-version.workspace = true
+version.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "simond"
+path = "src/main.rs"
+
+[dependencies]
+simon-core = { workspace = true }
+simon-plugin-api = { workspace = true, features = ["wire"] }
+clap = { workspace = true }
+libc = { workspace = true }
+
+[dev-dependencies]
+simon-client = { workspace = true }
+simon-core = { workspace = true }
+
+# unsafe only for the SIGTERM handler registration (cfg unix), with SAFETY comments.
+[lints.rust]
+unsafe_code = "allow"

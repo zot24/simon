@@ -1,14 +1,17 @@
 mod render;
 
 use std::io::Write as _;
+use std::sync::Arc;
 use std::time::Duration;
 
 use clap::{Parser, Subcommand};
+use simon_client::Client;
 use simon_core::act::{QuitAppActor, quit::quit_request};
 use simon_core::collect::{CpuCollector, MemCollector, ProcCollector};
 use simon_core::engine::{Engine, Event};
 use simon_core::enrich::{ClassifyEnricher, GroupEnricher, HumanizeEnricher};
-use simon_plugin_api::{ActionOutcome, GroupKind, Snapshot};
+use simon_plugin_api::wire::{EventFilter, Frame};
+use simon_plugin_api::{ActionOutcome, ActionRequest, GroupKind, Snapshot};
 
 #[derive(Parser)]
 #[command(name = "simon", version, about = "A system monitor for humans")]
@@ -19,6 +22,10 @@ struct Cli {
     /// Show system items too (hidden by default — they're safe to ignore)
     #[arg(long, global = true)]
     all: bool,
+
+    /// Use a running simond instead of collecting in-process
+    #[arg(long, global = true)]
+    daemon: bool,
 }
 
 #[derive(Subcommand)]
@@ -42,6 +49,58 @@ enum Cmd {
     },
 }
 
+/// Where snapshots and actions come from: an embedded engine (default,
+/// zero-config) or a running simond (--daemon). ADR-002's two boundaries.
+enum Backend {
+    Embedded(Engine),
+    Daemon(Client),
+}
+
+impl Backend {
+    fn connect(daemon: bool) -> Self {
+        if daemon {
+            match Client::connect_default() {
+                Ok(client) => Backend::Daemon(client),
+                Err(e) => {
+                    eprintln!("{e}");
+                    std::process::exit(1);
+                }
+            }
+        } else {
+            Backend::Embedded(build_engine())
+        }
+    }
+
+    /// A snapshot with meaningful CPU numbers.
+    fn snapshot(&mut self) -> Arc<Snapshot> {
+        match self {
+            // The daemon ticks continuously — its latest snapshot is warm.
+            Backend::Daemon(client) => match client.snapshot() {
+                Ok(s) => Arc::new(s),
+                Err(e) => {
+                    eprintln!("{e}");
+                    std::process::exit(1);
+                }
+            },
+            // Embedded: two forced ticks ≥ the sysinfo CPU interval apart —
+            // per-process CPU% is delta-based and reads zero on the first.
+            Backend::Embedded(engine) => {
+                engine.tick();
+                std::thread::sleep(Duration::from_millis(500));
+                engine.tick_forced();
+                engine.snapshot()
+            }
+        }
+    }
+
+    fn execute(&mut self, req: ActionRequest) -> Result<ActionOutcome, String> {
+        match self {
+            Backend::Daemon(client) => client.action(req).map_err(|e| e.to_string()),
+            Backend::Embedded(engine) => engine.execute(&req).map_err(|e| e.to_string()),
+        }
+    }
+}
+
 fn build_engine() -> Engine {
     Engine::builder()
         .collector(ProcCollector::new())
@@ -55,26 +114,25 @@ fn build_engine() -> Engine {
         .expect("engine construction cannot fail with built-in plugins")
 }
 
-/// Two forced ticks ≥ the sysinfo CPU interval apart — per-process CPU% is
-/// delta-based and reads zero on the first collection.
-fn warmed_snapshot(engine: &mut Engine) -> std::sync::Arc<Snapshot> {
-    engine.tick();
-    std::thread::sleep(Duration::from_millis(500));
-    engine.tick_forced();
-    engine.snapshot()
-}
-
 fn main() {
+    // Die quietly when a pipe closes (`simon json | head`), like other CLIs.
+    #[cfg(unix)]
+    // SAFETY: resetting SIGPIPE to the default disposition; no handler code runs.
+    #[allow(unsafe_code)]
+    unsafe {
+        libc::signal(libc::SIGPIPE, libc::SIG_DFL);
+    }
+
     let cli = Cli::parse();
-    let mut engine = build_engine();
+    let mut backend = Backend::connect(cli.daemon);
 
     match cli.command {
         None => {
-            let snap = warmed_snapshot(&mut engine);
+            let snap = backend.snapshot();
             print!("{}", render::render(&snap, cli.all, render::use_color()));
         }
         Some(Cmd::Json { pretty }) => {
-            let snap = warmed_snapshot(&mut engine);
+            let snap = backend.snapshot();
             let out = if pretty {
                 serde_json::to_string_pretty(&*snap)
             } else {
@@ -83,27 +141,56 @@ fn main() {
             .expect("snapshot serializes");
             println!("{out}");
         }
-        Some(Cmd::Watch) => watch(engine, cli.all),
-        Some(Cmd::Quit { name, force, yes }) => quit(engine, &name, force, yes),
+        Some(Cmd::Watch) => match backend {
+            Backend::Embedded(engine) => watch_embedded(engine, cli.all),
+            Backend::Daemon(client) => watch_daemon(client, cli.all),
+        },
+        Some(Cmd::Quit { name, force, yes }) => quit(&mut backend, &name, force, yes),
     }
 }
 
-fn watch(mut engine: Engine, show_all: bool) -> ! {
+fn watch_embedded(mut engine: Engine, show_all: bool) -> ! {
     let rx = engine.subscribe();
     std::thread::spawn(move || engine.run());
     let color = render::use_color();
     for event in rx {
         if let Event::SnapshotReady(snap) = event {
-            // Clear + home; full-screen erase avoided to reduce flicker.
-            print!("\x1b[H\x1b[2J{}", render::render(&snap, show_all, color));
-            let _ = std::io::stdout().flush();
+            draw(&snap, show_all, color);
         }
     }
     unreachable!("engine thread never stops");
 }
 
-fn quit(mut engine: Engine, name: &str, force: bool, yes: bool) {
-    let snap = warmed_snapshot(&mut engine);
+fn watch_daemon(client: Client, show_all: bool) {
+    let color = render::use_color();
+    let stream = match client.subscribe(EventFilter::SnapshotsOnly) {
+        Ok(s) => s,
+        Err(e) => {
+            eprintln!("{e}");
+            std::process::exit(1);
+        }
+    };
+    for frame in stream {
+        match frame {
+            Ok(Frame::Snapshot(snap)) => draw(&snap, show_all, color),
+            Ok(_) => {}
+            Err(e) => {
+                eprintln!("\nlost the daemon: {e}");
+                std::process::exit(1);
+            }
+        }
+    }
+    eprintln!("\ndaemon closed the connection");
+}
+
+fn draw(snap: &Snapshot, show_all: bool, color: bool) {
+    // Clear + home; full-screen erase avoided to reduce flicker.
+    print!("\x1b[H\x1b[2J{}", render::render(snap, show_all, color));
+    let _ = std::io::stdout().flush();
+}
+
+fn quit(backend: &mut Backend, name: &str, force: bool, yes: bool) {
+    let snap = backend.snapshot();
     let needle = name.to_lowercase();
     let matches: Vec<_> = snap
         .apps
@@ -156,7 +243,7 @@ fn quit(mut engine: Engine, name: &str, force: bool, yes: bool) {
         }
     }
 
-    match engine.execute(&quit_request(target.id, force)) {
+    match backend.execute(quit_request(target.id, force)) {
         Ok(ActionOutcome::Done { message }) => println!("{message}"),
         Ok(ActionOutcome::Pending { hint }) => println!("{hint}"),
         Ok(ActionOutcome::Refused { reason }) => {

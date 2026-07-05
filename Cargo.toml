@@ -22,6 +22,7 @@ libc = "0.2"
 
 simon-plugin-api = { path = "crates/simon-plugin-api" }
 simon-core = { path = "crates/simon-core" }
+simon-client = { path = "crates/simon-client" }
 
 [workspace.lints.rust]
 unsafe_code = "deny"

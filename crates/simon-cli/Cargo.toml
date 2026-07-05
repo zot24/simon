@@ -1,0 +1,21 @@
+[package]
+name = "simon-cli"
+description = "simon: a system monitor for humans"
+edition.workspace = true
+rust-version.workspace = true
+version.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "simon"
+path = "src/main.rs"
+
+[dependencies]
+simon-core = { workspace = true }
+simon-plugin-api = { workspace = true }
+clap = { workspace = true }
+owo-colors = { workspace = true }
+serde_json = { workspace = true }
+
+[lints]
+workspace = true

@@ -1,0 +1,162 @@
+//! Terminal rendering: gauges + the app table. All prose comes from the
+//! core's humanizer — this module lays out, never invents copy.
+
+use std::io::IsTerminal;
+
+use owo_colors::OwoColorize;
+use simon_core::enrich::humanize;
+use simon_plugin_api::{GroupKind, Pressure, Snapshot};
+
+const BAR_WIDTH: usize = 18;
+
+pub fn use_color() -> bool {
+    std::io::stdout().is_terminal() && std::env::var_os("NO_COLOR").is_none()
+}
+
+fn bar(ratio: f64) -> String {
+    let filled = ((ratio.clamp(0.0, 1.0)) * BAR_WIDTH as f64).round() as usize;
+    format!("{}{}", "█".repeat(filled), "░".repeat(BAR_WIDTH - filled))
+}
+
+fn kind_badge(kind: &GroupKind) -> &'static str {
+    match kind {
+        GroupKind::UserApp { .. } => "🟢 your app",
+        GroupKind::System => "🔒 system",
+        GroupKind::Background => "⚙️ background",
+        GroupKind::Dev => "🛠 dev tool",
+    }
+}
+
+pub fn render(snap: &Snapshot, show_all: bool, color: bool) -> String {
+    let mut out = String::new();
+
+    // Gauges.
+    let mem = &snap.memory;
+    let mem_ratio = if mem.total > 0 { mem.used as f64 / mem.total as f64 } else { 0.0 };
+    let mem_bar = bar(mem_ratio);
+    let mem_bar = if color {
+        match mem.pressure {
+            Pressure::Ok => mem_bar.green().to_string(),
+            Pressure::Warn => mem_bar.yellow().to_string(),
+            Pressure::Critical => mem_bar.red().to_string(),
+        }
+    } else {
+        mem_bar
+    };
+    out.push_str(&format!(
+        "Memory: {} {} of {} — {}\n",
+        mem_bar,
+        humanize::bytes(mem.used),
+        humanize::bytes(mem.total),
+        humanize::pressure_sentence(mem.pressure).to_lowercase(),
+    ));
+
+    let cpu_ratio = (snap.cpu.aggregate_pct as f64 / 100.0).clamp(0.0, 1.0);
+    let cpu_bar = bar(cpu_ratio);
+    let cpu_bar = if color {
+        if cpu_ratio < 0.75 { cpu_bar.green().to_string() } else { cpu_bar.red().to_string() }
+    } else {
+        cpu_bar
+    };
+    out.push_str(&format!(
+        "CPU:    {} {}\n\n",
+        cpu_bar,
+        humanize::machine_cpu_sentence(snap.cpu.aggregate_pct),
+    ));
+
+    // Table.
+    let visible: Vec<_> = snap
+        .apps
+        .iter()
+        .filter(|g| show_all || g.kind != GroupKind::System)
+        .collect();
+
+    let name_width = visible
+        .iter()
+        .map(|g| g.display_name.chars().count())
+        .chain(std::iter::once("APP".len()))
+        .max()
+        .unwrap_or(3)
+        .min(32);
+
+    out.push_str(&format!(
+        "{:<name_width$}  {:>8}  {:>5}  WHAT IS IT?\n",
+        "APP", "MEMORY", "CPU"
+    ));
+    for g in &visible {
+        let name: String = g.display_name.chars().take(32).collect();
+        let procs = if g.pids.len() > 1 {
+            format!(" · {} processes", g.pids.len())
+        } else {
+            String::new()
+        };
+        out.push_str(&format!(
+            "{name:<name_width$}  {:>8}  {:>4.0}%  {}{procs}\n",
+            g.human.mem,
+            g.cpu_pct,
+            kind_badge(&g.kind),
+        ));
+    }
+
+    let hidden = snap.apps.len() - visible.len();
+    if hidden > 0 {
+        out.push_str(&format!(
+            "\n({hidden} system items hidden — safe to ignore; --all to show)\n"
+        ));
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use simon_plugin_api::{AppGroup, GroupId, HumanText, MemoryInfo, Pid};
+
+    #[test]
+    fn renders_and_hides_system() {
+        let mut snap = Snapshot {
+            memory: MemoryInfo {
+                total: 16_000_000_000,
+                used: 15_000_000_000,
+                available: 1_000_000_000,
+                swap_used: 0,
+                pressure: Pressure::Warn,
+            },
+            ..Snapshot::default()
+        };
+        snap.apps.push(AppGroup {
+            id: GroupId::from_name("Brave Browser"),
+            display_name: "Brave Browser".into(),
+            kind: GroupKind::UserApp { bundle_path: "/Applications/Brave Browser.app".into() },
+            pids: vec![Pid(1), Pid(2)],
+            root_pid: Pid(1),
+            cpu_pct: 2.0,
+            mem_bytes: 3_800_000_000,
+            human: HumanText {
+                mem: "3.8 GB".into(),
+                cpu: String::new(),
+                summary: String::new(),
+            },
+        });
+        snap.apps.push(AppGroup {
+            id: GroupId::from_name("Finder"),
+            display_name: "Finder".into(),
+            kind: GroupKind::System,
+            pids: vec![Pid(3)],
+            root_pid: Pid(3),
+            cpu_pct: 0.0,
+            mem_bytes: 100_000_000,
+            human: HumanText { mem: "100 MB".into(), cpu: String::new(), summary: String::new() },
+        });
+
+        let plain = render(&snap, false, false);
+        assert!(plain.contains("Brave Browser"));
+        assert!(!plain.contains("Finder"), "System hidden by default");
+        assert!(plain.contains("1 system items hidden"));
+        assert!(plain.contains("getting full"));
+
+        let all = render(&snap, true, false);
+        assert!(all.contains("Finder"));
+        assert!(all.contains("🔒 system"));
+    }
+}

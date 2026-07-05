@@ -1,0 +1,21 @@
+[package]
+name = "simon-plugin-api"
+description = "Stable contract crate for the simon ecosystem: data types and plugin traits"
+edition.workspace = true
+rust-version.workspace = true
+version.workspace = true
+license.workspace = true
+
+[features]
+default = []
+wire = ["dep:postcard"]
+
+[dependencies]
+serde = { workspace = true }
+# Not optional: Snapshot.extra is BTreeMap<String, serde_json::Value> by contract.
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+postcard = { workspace = true, optional = true }
+
+[lints]
+workspace = true

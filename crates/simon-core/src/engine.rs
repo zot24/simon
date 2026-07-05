@@ -7,8 +7,8 @@ use std::time::{Duration, Instant, SystemTime};
 
 use arc_swap::ArcSwap;
 use simon_plugin_api::{
-    ActionOutcome, ActionRequest, ActionSpec, Actor, CollectCtx, Collector, CpuInfo, EnrichStage,
-    Enricher, GroupId, MemoryInfo, Metric, MetricValue, PluginError, Pressure, Snapshot,
+    ActionOutcome, ActionRequest, ActionSpec, Actor, CollectCtx, Collector, CpuInfo, Enricher,
+    GroupId, MemoryInfo, Metric, MetricValue, PluginError, Pressure, Snapshot,
 };
 
 /// Push events for subscribers (menu bar badges, notifiers, watch mode).
@@ -164,7 +164,7 @@ impl Engine {
             }
         }
 
-        snapshot.apps.sort_by(|a, b| b.mem_bytes.cmp(&a.mem_bytes));
+        snapshot.apps.sort_by_key(|g| std::cmp::Reverse(g.mem_bytes));
 
         let published = Arc::new(snapshot);
         self.latest.store(published.clone());
@@ -267,7 +267,7 @@ fn assemble(seq: u64, metrics: &[Metric]) -> Snapshot {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use simon_plugin_api::{Pid, ProcRecord};
+    use simon_plugin_api::{EnrichStage, Pid, ProcRecord};
 
     struct FakeProcs(Vec<ProcRecord>);
 

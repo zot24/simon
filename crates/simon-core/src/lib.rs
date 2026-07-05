@@ -2,5 +2,6 @@
 
 pub mod collect;
 pub mod engine;
+pub mod enrich;
 
 pub use engine::{Engine, EngineBuilder, EngineError, Event};

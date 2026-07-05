@@ -8,17 +8,14 @@ license.workspace = true
 
 [features]
 default = []
-json = ["dep:serde_json"]
 wire = ["dep:postcard"]
 
 [dependencies]
 serde = { workspace = true }
-thiserror = { workspace = true }
-serde_json = { workspace = true, optional = true }
-postcard = { workspace = true, optional = true }
-
-[dev-dependencies]
+# Not optional: Snapshot.extra is BTreeMap<String, serde_json::Value> by contract.
 serde_json = { workspace = true }
+thiserror = { workspace = true }
+postcard = { workspace = true, optional = true }
 
 [lints]
 workspace = true

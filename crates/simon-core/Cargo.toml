@@ -7,7 +7,7 @@ version.workspace = true
 license.workspace = true
 
 [dependencies]
-simon-plugin-api = { workspace = true, features = ["json"] }
+simon-plugin-api = { workspace = true }
 sysinfo = { workspace = true }
 arc-swap = { workspace = true }
 thiserror = { workspace = true }
@@ -17,7 +17,7 @@ serde_json = { workspace = true }
 libc = { workspace = true }
 
 [dev-dependencies]
-simon-plugin-api = { workspace = true, features = ["json", "wire"] }
+simon-plugin-api = { workspace = true, features = ["wire"] }
 criterion = { workspace = true }
 
 [[bench]]

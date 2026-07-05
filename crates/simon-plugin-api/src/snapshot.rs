@@ -81,7 +81,6 @@ pub enum GroupKind {
 
 /// Pre-rendered plain-language strings for a group. Frontends never invent copy.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[non_exhaustive]
 pub struct HumanText {
     /// e.g. "3.8 GB"
     pub mem: String,
@@ -93,7 +92,6 @@ pub struct HumanText {
 
 /// A group of processes folded into the app a human recognizes.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[non_exhaustive]
 pub struct AppGroup {
     pub id: GroupId,
     /// "Brave Browser", "node", "Claude Code"
@@ -110,7 +108,6 @@ pub struct AppGroup {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Default)]
-#[non_exhaustive]
 pub struct MemoryInfo {
     pub total: u64,
     pub used: u64,
@@ -120,7 +117,6 @@ pub struct MemoryInfo {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
-#[non_exhaustive]
 pub struct CpuInfo {
     pub aggregate_pct: f32,
     pub per_core: Vec<f32>,
@@ -130,7 +126,6 @@ pub struct CpuInfo {
 /// One tick's view of the machine. Pull it, subscribe to it, wire it,
 /// or JSON it — one struct, four representations.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[non_exhaustive]
 pub struct Snapshot {
     /// Monotonic tick counter.
     pub seq: u64,

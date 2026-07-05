@@ -30,7 +30,6 @@ pub struct ParamSpec {
 /// A discoverable action. UIs render these generically: a new plugin action
 /// appears in every frontend without frontend changes.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[non_exhaustive]
 pub struct ActionSpec {
     /// e.g. "quit-app"
     pub action: String,

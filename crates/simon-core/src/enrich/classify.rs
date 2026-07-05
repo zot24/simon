@@ -34,7 +34,10 @@ fn group_paths(group: &AppGroup) -> Vec<&Path> {
 fn is_system(group: &AppGroup, exe_hint: Option<&Path>) -> bool {
     let paths: Vec<&Path> = group_paths(group).into_iter().chain(exe_hint).collect();
     if paths.iter().any(|p| {
-        SYSTEM_PATH_PREFIXES.iter().any(|prefix| p.starts_with(prefix))
+        // Apple's own user-facing apps (TextEdit, Calculator, Safari) live
+        // under /System/Applications — quittable, not untouchable.
+        !p.starts_with("/System/Applications")
+            && SYSTEM_PATH_PREFIXES.iter().any(|prefix| p.starts_with(prefix))
     }) {
         return true;
     }
@@ -150,6 +153,15 @@ mod tests {
         let finder =
             bundle_group("Finder", "/System/Library/CoreServices/Finder.app");
         assert_eq!(classify(&finder, None), GroupKind::System);
+    }
+
+    #[test]
+    fn apple_apps_under_system_applications_are_quittable() {
+        let textedit = bundle_group("TextEdit", "/System/Applications/TextEdit.app");
+        assert!(matches!(classify(&textedit, None), GroupKind::UserApp { .. }));
+        let calc =
+            bundle_group("Calculator", "/System/Applications/Calculator.app");
+        assert!(matches!(classify(&calc, None), GroupKind::UserApp { .. }));
     }
 
     #[test]

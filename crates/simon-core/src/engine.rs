@@ -128,14 +128,26 @@ impl Engine {
 
     /// One synchronous tick: collect due collectors, enrich, publish, emit events.
     pub fn tick(&mut self) {
+        self.tick_inner(false);
+    }
+
+    /// A tick that ignores `interval_hint` and re-runs every collector.
+    /// One-shot consumers (CLI default/json) need two collections closer
+    /// together than the hints allow — per-process CPU% is delta-based.
+    pub fn tick_forced(&mut self) {
+        self.tick_inner(true);
+    }
+
+    fn tick_inner(&mut self, force: bool) {
         self.seq += 1;
         let now = Instant::now();
 
         let mut metrics: Vec<Metric> = Vec::new();
         for slot in &mut self.collectors {
-            let due = slot
-                .last_run
-                .is_none_or(|t| now.duration_since(t) >= slot.collector.interval_hint());
+            let due = force
+                || slot
+                    .last_run
+                    .is_none_or(|t| now.duration_since(t) >= slot.collector.interval_hint());
             if due {
                 let ctx = CollectCtx {
                     seq: self.seq,

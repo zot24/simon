@@ -105,10 +105,7 @@ impl Enricher for GroupEnricher {
 
         // Pass 3: name rule for whatever is left.
         for p in &procs {
-            key_of.entry(p.pid).or_insert_with(|| {
-                let key = Key::Name(p.name.clone());
-                key
-            });
+            key_of.entry(p.pid).or_insert_with(|| Key::Name(p.name.clone()));
             if let Key::Name(name) = &key_of[&p.pid] {
                 display.entry(Key::Name(name.clone())).or_insert_with(|| name.clone());
             }
@@ -159,6 +156,26 @@ impl Enricher for GroupEnricher {
             .collect();
 
         apps.sort_by_key(|g| std::cmp::Reverse(g.mem_bytes));
+
+        // Classification evidence: one representative exe path per group
+        // (the root's, else any member's). Consumed by ClassifyEnricher.
+        let mut exe_hints = serde_json::Map::new();
+        for g in &apps {
+            let root_exe = g
+                .pids
+                .iter()
+                .filter_map(|pid| by_pid.get(pid))
+                .filter(|p| p.exe.is_some())
+                .min_by_key(|p| if p.pid == g.root_pid { 0 } else { 1 })
+                .and_then(|p| p.exe.as_ref());
+            if let Some(exe) = root_exe {
+                exe_hints.insert(g.id.0.to_string(), serde_json::json!(exe));
+            }
+        }
+        snapshot
+            .extra
+            .insert("group.exe_hints".into(), serde_json::Value::Object(exe_hints));
+
         snapshot.apps = apps;
         Ok(())
     }

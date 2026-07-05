@@ -207,9 +207,7 @@ mod tests {
     use simon_plugin_api::{GroupId, HumanText};
 
     fn snapshot_with(groups: Vec<AppGroup>) -> Snapshot {
-        let mut snap = Snapshot::default();
-        snap.apps = groups;
-        snap
+        Snapshot { apps: groups, ..Snapshot::default() }
     }
 
     fn group(name: &str, kind: GroupKind, pids: Vec<u32>) -> AppGroup {
@@ -259,14 +257,16 @@ mod tests {
     #[test]
     fn live_force_quit_spawned_sleep() {
         // Safe: only kills the process this test spawns.
-        let child = Command::new("sleep").arg("1000").spawn().unwrap();
+        let mut child = Command::new("sleep").arg("1000").spawn().unwrap();
         let pid = child.id();
         let snap =
             snapshot_with(vec![group("sleep", GroupKind::Background, vec![pid])]);
         let req = quit_request(GroupId::from_name("sleep"), true);
         let outcome = QuitAppActor.execute(&req, &snap).unwrap();
         assert!(matches!(outcome, ActionOutcome::Done { .. }), "{outcome:?}");
-        std::thread::sleep(Duration::from_millis(100));
+        // Reap the zombie so the pid actually disappears.
+        let status = child.wait().unwrap();
+        assert!(!status.success(), "killed process reports non-success");
         // ESRCH now expected: the process is gone.
         assert!(send_signal(Pid(pid), 0).is_ok());
     }

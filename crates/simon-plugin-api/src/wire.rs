@@ -49,8 +49,7 @@ mod tests {
     use crate::snapshot::{AppGroup, GroupId, GroupKind, HumanText, Pid, Snapshot};
 
     fn snap_with_groups() -> Snapshot {
-        let mut snap = Snapshot::default();
-        snap.seq = 7;
+        let mut snap = Snapshot { seq: 7, ..Snapshot::default() };
         snap.apps.push(AppGroup {
             id: GroupId::from_name("node"),
             display_name: "node".into(),

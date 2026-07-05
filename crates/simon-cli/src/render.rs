@@ -114,13 +114,15 @@ mod tests {
 
     #[test]
     fn renders_and_hides_system() {
-        let mut snap = Snapshot::default();
-        snap.memory = MemoryInfo {
-            total: 16_000_000_000,
-            used: 15_000_000_000,
-            available: 1_000_000_000,
-            swap_used: 0,
-            pressure: Pressure::Warn,
+        let mut snap = Snapshot {
+            memory: MemoryInfo {
+                total: 16_000_000_000,
+                used: 15_000_000_000,
+                available: 1_000_000_000,
+                swap_used: 0,
+                pressure: Pressure::Warn,
+            },
+            ..Snapshot::default()
         };
         snap.apps.push(AppGroup {
             id: GroupId::from_name("Brave Browser"),

@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>simon — your Mac right now</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='2' width='28' height='28' rx='8' fill='%233fb96f'/%3E%3Cpath d='M8 20 L13 14 L18 17 L24 10' stroke='%230f1115' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <style>
   :root {
     --bg: #0f1115; --panel: #171a21; --panel2: #1d212b; --text: #e8eaf0;
@@ -120,6 +121,28 @@
     padding: 6px; font-size: 13.5px; font-weight: 600;
   }
   body.disconnected #banner { display: block; }
+
+  #no-match {
+    display: none; text-align: center; color: var(--muted);
+    padding: 26px 0; font-size: 13.5px;
+  }
+
+  .count-chip {
+    display: inline-block; min-width: 22px; text-align: center;
+    background: var(--panel2); border-radius: 20px; padding: 1px 7px;
+    font-size: 11.5px; font-variant-numeric: tabular-nums;
+  }
+
+  ::-webkit-scrollbar { width: 10px; }
+  ::-webkit-scrollbar-thumb { background: #2a3040; border-radius: 5px; border: 2px solid var(--bg); }
+  ::-webkit-scrollbar-track { background: transparent; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
 </style>
 </head>
 <body>
@@ -152,6 +175,7 @@
     <input id="filter" type="search" placeholder="filter apps…" autocomplete="off">
   </div>
   <div class="apps" id="apps"></div>
+  <div id="no-match"></div>
 
   <div id="ext-section" style="display:none">
     <h2 style="margin-top:26px">Inside your apps</h2>
@@ -159,7 +183,7 @@
   </div>
 
   <details id="system-details">
-    <summary>System &amp; background (safe to ignore) — <span id="system-count">0</span> items</summary>
+    <summary>System &amp; background (safe to ignore) <span class="count-chip" id="system-count">0</span></summary>
     <div class="apps" id="system-apps"></div>
   </details>
 </div>
@@ -267,6 +291,15 @@ function render(snap) {
     ? snap.apps.filter(g => g.display_name.toLowerCase().includes(filterText))
     : snap.apps;
   for (const g of visible) (kindOf(g) === "System" ? system : main).push(g);
+
+  const noMatch = document.getElementById("no-match");
+  if (filterText && main.length === 0) {
+    noMatch.textContent = `Nothing running matches “${filterText}”`;
+    noMatch.style.display = "block";
+  } else {
+    noMatch.style.display = "none";
+  }
+
   renderApps(document.getElementById("apps"), main, true);
   renderApps(document.getElementById("system-apps"), system, false);
   document.getElementById("system-count").textContent = system.length;
@@ -368,7 +401,7 @@ function renderApps(container, groups, quittable) {
   }
 
   // FLIP play: rows glide to their new slot instead of teleporting.
-  if (!frozen) {
+  if (!frozen && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
     for (const el of container.children) {
       const before = firstRects.get(el.dataset.id);
       if (before === undefined) continue;
@@ -524,7 +557,11 @@ function connect(delay = 0) {
       lastMessage = Date.now();
       document.body.classList.remove("disconnected");
       const msg = JSON.parse(ev.data);
-      if (msg.type === "snapshot") render(msg.data);
+      if (msg.type === "snapshot") {
+        render(msg.data);
+        document.getElementById("live").lastChild.textContent =
+          "Live · " + new Date().toLocaleTimeString();
+      }
     };
     ws.onclose = () => {
       document.body.classList.add("disconnected");

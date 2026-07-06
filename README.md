@@ -6,9 +6,18 @@
 
 ## Status
 
-✅ **Phase 1 implemented** — core engine + plugin API + CLI.
-✅ **Phase 2 implemented** — `simond` daemon + `simon-client` + `simon --daemon` (see [crates/simon-daemon/README.md](crates/simon-daemon/README.md)).
-Phases 3–4 (web dashboard, menu bar/MCP) are designed in docs, not yet built.
+All four phases are implemented, plus the first plugin:
+
+- ✅ **Phase 1** — core engine + plugin API + CLI (`simon`)
+- ✅ **Phase 2** — `simond` daemon + `simon-client` + `simon --daemon`
+- ✅ **Phase 3** — `simon serve`: web dashboard, JSON/WS API, Telegram notifier
+- ✅ **Phase 4** — `simon-menubar` (Tauri tray app) + `simon-mcp` (Claude integration: `claude mcp add simon -- simon-mcp`)
+- ✅ **Plugin: extensions** — per-extension RAM attribution inside editors/browsers (`simon ext`)
+
+Quality gates: 60 tests, clippy-clean, criterion perf budgets, and a
+[sentrux](https://github.com/sentrux/sentrux) structural gate
+(`.sentrux/rules.toml` encodes the ADR boundaries; `sentrux gate` compares
+against the saved baseline).
 
 ## Quickstart
 

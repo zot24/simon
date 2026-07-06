@@ -47,6 +47,15 @@ enum Cmd {
         #[arg(long)]
         pretty: bool,
     },
+    /// Serve the web dashboard + JSON/WebSocket API
+    Serve {
+        /// Address to bind (non-loopback requires --token)
+        #[arg(long, default_value = "127.0.0.1:9090")]
+        bind: std::net::SocketAddr,
+        /// Bearer token protecting the API when exposed beyond localhost
+        #[arg(long)]
+        token: Option<String>,
+    },
 }
 
 /// Where snapshots and actions come from: an embedded engine (default,
@@ -124,6 +133,22 @@ fn main() {
     }
 
     let cli = Cli::parse();
+
+    // Serve manages its own engine/daemon hookup; handle it before Backend.
+    if let Some(Cmd::Serve { bind, token }) = &cli.command {
+        let options = simon_server::ServeOptions {
+            bind: *bind,
+            token: token.clone(),
+            daemon: cli.daemon,
+            daemon_socket: None,
+        };
+        if let Err(e) = simon_server::serve(options) {
+            eprintln!("{e}");
+            std::process::exit(1);
+        }
+        return;
+    }
+
     let mut backend = Backend::connect(cli.daemon);
 
     match cli.command {
@@ -146,6 +171,7 @@ fn main() {
             Backend::Daemon(client) => watch_daemon(client, cli.all),
         },
         Some(Cmd::Quit { name, force, yes }) => quit(&mut backend, &name, force, yes),
+        Some(Cmd::Serve { .. }) => unreachable!("handled above"),
     }
 }
 

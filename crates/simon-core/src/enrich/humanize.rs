@@ -85,6 +85,25 @@ impl Enricher for HumanizeEnricher {
             group.human.summary =
                 format!("{} across {}", bytes(group.mem_bytes), proc_count(group.pids.len()));
         }
+        // Machine-level sentences for remote frontends (dashboard, menu bar):
+        // they must render our copy, never invent their own.
+        snapshot.extra.insert(
+            "human.memory".into(),
+            serde_json::json!(pressure_sentence(snapshot.memory.pressure)).into(),
+        );
+        snapshot.extra.insert(
+            "human.memory_amounts".into(),
+            serde_json::json!(format!(
+                "{} of {}",
+                bytes(snapshot.memory.used),
+                bytes(snapshot.memory.total)
+            ))
+            .into(),
+        );
+        snapshot.extra.insert(
+            "human.cpu".into(),
+            serde_json::json!(machine_cpu_sentence(snapshot.cpu.aggregate_pct)).into(),
+        );
         Ok(())
     }
 }

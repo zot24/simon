@@ -161,6 +161,23 @@ mod tests {
     }
 
     #[test]
+    fn postcard_round_trip_with_extra_values() {
+        // Regression: serde_json::Value can't deserialize from postcard;
+        // ExtraValue must carry extra entries across the binary wire.
+        let mut snap = snap_with_groups();
+        snap.extra
+            .insert("human.memory".into(), serde_json::json!("Memory is fine").into());
+        snap.extra.insert(
+            "cron.jobs".into(),
+            serde_json::json!([{ "label": "backup", "schedule": "daily" }]).into(),
+        );
+        let frame = encode_frame(&snap).unwrap();
+        let (back, _): (Snapshot, usize) = decode_frame(&frame).unwrap();
+        assert_eq!(snap, back);
+        assert_eq!(back.extra["human.memory"].0, serde_json::json!("Memory is fine"));
+    }
+
+    #[test]
     fn postcard_round_trip() {
         let snap = snap_with_groups();
         let frame = encode_frame(&snap).unwrap();

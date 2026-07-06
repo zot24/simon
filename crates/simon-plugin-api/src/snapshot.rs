@@ -22,10 +22,33 @@ impl std::fmt::Display for Pid {
 ///
 /// Hash of the bundle path (`UserApp`), root exe path, or display name —
 /// deterministic by construction so UIs can diff consecutive snapshots.
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
-)]
+///
+/// Serialization: a decimal **string** in human-readable formats (a raw u64
+/// exceeds JavaScript's 2^53 safe-integer range — browsers would silently
+/// corrupt it), the plain u64 in binary formats (postcard).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct GroupId(pub u64);
+
+impl Serialize for GroupId {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        if s.is_human_readable() {
+            s.serialize_str(&self.0.to_string())
+        } else {
+            s.serialize_u64(self.0)
+        }
+    }
+}
+
+impl<'de> Deserialize<'de> for GroupId {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        if d.is_human_readable() {
+            let text = String::deserialize(d)?;
+            text.parse::<u64>().map(Self).map_err(serde::de::Error::custom)
+        } else {
+            u64::deserialize(d).map(Self)
+        }
+    }
+}
 
 const FNV_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
 const FNV_PRIME: u64 = 0x0000_0100_0000_01b3;
@@ -123,6 +146,47 @@ pub struct CpuInfo {
     pub core_count: usize,
 }
 
+/// A `serde_json::Value` that survives every wire format. JSON (and other
+/// self-describing formats) see the value natively; binary formats like
+/// postcard — which cannot deserialize `Value` — carry it as a JSON string.
+/// Both sides pick the same representation via `is_human_readable()`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ExtraValue(pub serde_json::Value);
+
+impl From<serde_json::Value> for ExtraValue {
+    fn from(v: serde_json::Value) -> Self {
+        Self(v)
+    }
+}
+
+impl std::ops::Deref for ExtraValue {
+    type Target = serde_json::Value;
+    fn deref(&self) -> &serde_json::Value {
+        &self.0
+    }
+}
+
+impl Serialize for ExtraValue {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        if s.is_human_readable() {
+            self.0.serialize(s)
+        } else {
+            s.serialize_str(&self.0.to_string())
+        }
+    }
+}
+
+impl<'de> Deserialize<'de> for ExtraValue {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        if d.is_human_readable() {
+            Ok(Self(serde_json::Value::deserialize(d)?))
+        } else {
+            let text = String::deserialize(d)?;
+            serde_json::from_str(&text).map(Self).map_err(serde::de::Error::custom)
+        }
+    }
+}
+
 /// One tick's view of the machine. Pull it, subscribe to it, wire it,
 /// or JSON it — one struct, four representations.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -135,7 +199,7 @@ pub struct Snapshot {
     /// THE product — sorted by memory, descending.
     pub apps: Vec<AppGroup>,
     /// Plugin-contributed metrics; fields graduate to typed members via ADR.
-    pub extra: BTreeMap<String, serde_json::Value>,
+    pub extra: BTreeMap<String, ExtraValue>,
 }
 
 impl Default for Snapshot {
@@ -217,6 +281,17 @@ mod tests {
         assert_ne!(a, c);
         // Bundle rule and name rule never collide for these inputs.
         assert_ne!(GroupId::from_name("Slack"), a);
+    }
+
+    #[test]
+    fn group_id_json_is_a_string() {
+        // Regression: raw u64 ids exceed JS's 2^53 — JSON must carry strings
+        // so browsers can echo them back without precision loss.
+        let id = GroupId(0x8e47_22bf_1ad4_b263); // > 2^63, far beyond 2^53
+        let json = serde_json::to_string(&id).unwrap();
+        assert_eq!(json, format!("\"{}\"", id.0));
+        let back: GroupId = serde_json::from_str(&json).unwrap();
+        assert_eq!(back, id);
     }
 
     #[test]

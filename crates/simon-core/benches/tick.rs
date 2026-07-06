@@ -71,7 +71,7 @@ fn grouped_snapshot() -> Snapshot {
     let mut snap = Snapshot::default();
     snap.extra.insert(
         "proc.list".into(),
-        serde_json::to_value(synthetic_procs()).unwrap(),
+        serde_json::to_value(synthetic_procs()).unwrap().into(),
     );
     GroupEnricher.enrich(&mut snap).unwrap();
     ClassifyEnricher.enrich(&mut snap).unwrap();
@@ -90,7 +90,7 @@ fn bench_group_synthetic(c: &mut Criterion) {
     c.bench_function("group_enrich_1000_procs", |b| {
         b.iter(|| {
             let mut snap = Snapshot::default();
-            snap.extra.insert("proc.list".into(), raw.clone());
+            snap.extra.insert("proc.list".into(), raw.clone().into());
             GroupEnricher.enrich(&mut snap).unwrap();
             snap
         })

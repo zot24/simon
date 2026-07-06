@@ -261,21 +261,21 @@ fn assemble(seq: u64, metrics: &[Metric]) -> Snapshot {
             }
             ("proc.list", MetricValue::Procs(procs)) => {
                 if let Ok(v) = serde_json::to_value(procs) {
-                    extra.insert("proc.list".to_string(), v);
+                    extra.insert("proc.list".to_string(), v.into());
                 }
             }
             // Unknown keys land in extra untouched — the plugin escape hatch.
             (key, MetricValue::Json(v)) => {
-                extra.insert(key.to_string(), v.clone());
+                extra.insert(key.to_string(), v.clone().into());
             }
             (key, MetricValue::Bytes(v)) => {
-                extra.insert(key.to_string(), serde_json::json!(v));
+                extra.insert(key.to_string(), serde_json::json!(v).into());
             }
             (key, MetricValue::Pct(v)) => {
-                extra.insert(key.to_string(), serde_json::json!(v));
+                extra.insert(key.to_string(), serde_json::json!(v).into());
             }
             (key, MetricValue::Count(v)) => {
-                extra.insert(key.to_string(), serde_json::json!(v));
+                extra.insert(key.to_string(), serde_json::json!(v).into());
             }
             (key, MetricValue::Procs(_)) => {
                 eprintln!("simon: ignoring unexpected proc list under key '{key}'");
@@ -381,7 +381,7 @@ mod tests {
                 return Ok(());
             };
             let procs: Vec<ProcRecord> =
-                serde_json::from_value(raw).map_err(|e| PluginError::Enrich(e.to_string()))?;
+                serde_json::from_value(raw.0).map_err(|e| PluginError::Enrich(e.to_string()))?;
             for p in procs {
                 snapshot.apps.push(simon_plugin_api::AppGroup {
                     id: GroupId::from_name(&p.name),

@@ -19,10 +19,15 @@ owo-colors = "4.3"
 criterion = { version = "0.8", default-features = false, features = ["cargo_bench_support"] }
 arc-swap = "1.9"
 libc = "0.2"
+axum = { version = "0.8", features = ["ws"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "signal"] }
+ureq = { version = "3.3", features = ["json"] }
+toml = "1.1"
 
 simon-plugin-api = { path = "crates/simon-plugin-api" }
 simon-core = { path = "crates/simon-core" }
 simon-client = { path = "crates/simon-client" }
+simon-server = { path = "crates/simon-server" }
 
 [workspace.lints.rust]
 unsafe_code = "deny"

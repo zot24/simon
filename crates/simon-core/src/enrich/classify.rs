@@ -227,7 +227,7 @@ mod tests {
         }];
         let mut snap = Snapshot::default();
         snap.extra
-            .insert("proc.list".into(), serde_json::to_value(&procs).unwrap());
+            .insert("proc.list".into(), serde_json::to_value(&procs).unwrap().into());
         GroupEnricher.enrich(&mut snap).unwrap();
         ClassifyEnricher.enrich(&mut snap).unwrap();
         assert_eq!(snap.apps[0].kind, GroupKind::System);

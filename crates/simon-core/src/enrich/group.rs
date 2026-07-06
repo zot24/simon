@@ -58,7 +58,7 @@ impl Enricher for GroupEnricher {
             return Ok(()); // nothing to group this tick
         };
         let procs: Vec<ProcRecord> =
-            serde_json::from_value(raw).map_err(|e| PluginError::Enrich(e.to_string()))?;
+            serde_json::from_value(raw.0).map_err(|e| PluginError::Enrich(e.to_string()))?;
 
         let by_pid: HashMap<Pid, &ProcRecord> = procs.iter().map(|p| (p.pid, p)).collect();
 
@@ -174,7 +174,7 @@ impl Enricher for GroupEnricher {
         }
         snapshot
             .extra
-            .insert("group.exe_hints".into(), serde_json::Value::Object(exe_hints));
+            .insert("group.exe_hints".into(), serde_json::Value::Object(exe_hints).into());
 
         snapshot.apps = apps;
         Ok(())
@@ -199,7 +199,7 @@ mod tests {
     fn group(procs: Vec<ProcRecord>) -> Vec<AppGroup> {
         let mut snap = Snapshot::default();
         snap.extra
-            .insert("proc.list".into(), serde_json::to_value(&procs).unwrap());
+            .insert("proc.list".into(), serde_json::to_value(&procs).unwrap().into());
         GroupEnricher.enrich(&mut snap).unwrap();
         assert!(!snap.extra.contains_key("proc.list"), "raw procs consumed");
         snap.apps

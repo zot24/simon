@@ -217,8 +217,13 @@ fn watch_daemon(client: Client, show_all: bool) {
 }
 
 fn draw(snap: &Snapshot, show_all: bool, color: bool) {
-    // Clear + home; full-screen erase avoided to reduce flicker.
-    print!("\x1b[H\x1b[2J{}", render::render(snap, show_all, color));
+    // Home cursor, overdraw, then clear BELOW the new content (\x1b[J).
+    // Clearing the whole screen first (\x1b[2J) blanks every frame and
+    // flickers; overdraw-then-trim never shows an empty screen.
+    print!(
+        "\x1b[H{}\n(live — updates every second · ctrl-c to quit)\x1b[J",
+        render::render(snap, show_all, color)
+    );
     let _ = std::io::stdout().flush();
 }
 

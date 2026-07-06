@@ -160,6 +160,24 @@
       transition-duration: 0.01ms !important;
     }
   }
+
+  /* Narrow layout: the menu bar panel is a 420px window. */
+  @media (max-width: 500px) {
+    .wrap { padding: 18px 12px 40px; }
+    .gauges { gap: 10px; margin-bottom: 18px; }
+    .gauge { padding: 12px 14px; }
+    .gauge .sentence { min-height: 0; }
+    .list-head { flex-wrap: wrap; row-gap: 8px; }
+    #filter { width: 100%; order: 3; }
+    #filter:focus { width: 100%; }
+    .app { padding: 10px 12px; gap: 8px; }
+    /* content-based flex-basis makes Quit wrap; force the name to yield */
+    .app .name { flex-basis: 100px; }
+    .badge { display: none; }        /* safety still enforced by the actor */
+    .app .cpu { width: 40px; }
+    .app .mem { width: 64px; }
+    .kbd-hints { display: none; }    /* the panel is mouse-first */
+  }
 </style>
 </head>
 <body>
@@ -208,7 +226,7 @@
     <div class="apps" id="system-apps"></div>
   </details>
 
-  <div style="margin-top: 28px; text-align: center; font-size: 12px; color: var(--muted); opacity: .7">
+  <div class="kbd-hints" style="margin-top: 28px; text-align: center; font-size: 12px; color: var(--muted); opacity: .7">
     <kbd>/</kbd> filter &nbsp;·&nbsp; <kbd>↑↓</kbd> select &nbsp;·&nbsp; <kbd>⏎</kbd> details &nbsp;·&nbsp; <kbd>q</kbd> quit
   </div>
 </div>

@@ -16,6 +16,19 @@
 
 Security v1: localhost bind only, no auth. `--bind` for LAN exposure requires `--token <t>` (bearer) — refuse non-loopback bind without a token. CORS: same-origin only.
 
+## Implementation status (2026-07-06)
+
+Shipped and iterated well past this spec. The live dashboard additionally has:
+sort control (Memory/CPU), type-to-filter with empty states, click-to-expand
+rows (per-app memory sparkline + inline extensions breakdown), gauge
+sparklines (~3 min in-page history), per-app trend arrows (▲/▼), FLIP
+reorder animation with order-freeze during quit confirmation, keyboard
+navigation (/ ↑↓ ⏎ q Esc), staggered first load, light mode
+(prefers-color-scheme), prefers-reduced-motion support, themed scrollbar,
+favicon, live timestamp, and a 420px narrow layout for the menu bar panel.
+GroupIds serialize as strings in JSON (u64 exceeds JS 2^53). The section
+below is the original design intent, kept for rationale.
+
 ## Dashboard UX spec (vanilla HTML/CSS/JS — no framework, no npm, no build step; assets embedded)
 
 Design principles: zero jargon on the surface (hover tooltips explain), one screen, nothing to configure.

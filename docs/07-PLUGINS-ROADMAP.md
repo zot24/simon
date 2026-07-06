@@ -97,8 +97,8 @@ Contents: crate template, the three traits with a worked example (a "top disk us
 
 ## Prioritization suggestion
 
-1. **cron** — most differentiated, high "for dummies" value, pure-parse (low risk)
-2. **extensions** — Tier 0 only: no-tool-does-this differentiation, pure libproc + argv parsing (low risk, high wow); Tier 1 deep-inspection later
+1. **extensions** — ✅ **Tier 0 implemented 2026-07-05** (`crates/plugins/simon-plugin-extensions`): per-extension rows for VS Code-family editors (argv/exe path matching, `Helper (Plugin)` binary discriminator, nearest-ancestor inheritance, package.json display names), per-browser "All extensions" aggregate via `--extension-process`, Raycast single bucket, honest fidelity notes everywhere; surfaced in `simon ext` and the dashboard's "Inside your apps" section. Obsidian intentionally absent — its plugins are in-renderer JS, unattributable externally (see out-of-scope above). Tier 1 (CDP per-extension naming for Chromium) remains future work.
+2. **cron** — most differentiated, high "for dummies" value, pure-parse (low risk)
 3. **battery** — menu bar app wants it (Phase 4 synergy)
 4. **bgwatch** — killer feature with notifiers, but needs history plumbing → after persistence ADR
 5. **temp/net** — polish tier

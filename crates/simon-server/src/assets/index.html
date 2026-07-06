@@ -66,6 +66,7 @@
     transition-duration: .15s;
   }
   .app:hover { box-shadow: 0 2px 8px rgba(0,0,0,.35), inset 0 0 0 1px rgba(255,255,255,.06); }
+  .app.selected { box-shadow: 0 2px 8px rgba(0,0,0,.35), inset 0 0 0 1.5px var(--accent); }
   .app .name { cursor: pointer; }
   .app .detail {
     display: none; width: 100%; padding-top: 10px; margin-top: 10px;
@@ -186,6 +187,10 @@
     <summary>System &amp; background (safe to ignore) <span class="count-chip" id="system-count">0</span></summary>
     <div class="apps" id="system-apps"></div>
   </details>
+
+  <div style="margin-top: 28px; text-align: center; font-size: 12px; color: var(--muted); opacity: .7">
+    <kbd>/</kbd> filter &nbsp;·&nbsp; <kbd>↑↓</kbd> select &nbsp;·&nbsp; <kbd>⏎</kbd> details &nbsp;·&nbsp; <kbd>q</kbd> quit
+  </div>
 </div>
 <div id="toasts"></div>
 
@@ -305,6 +310,7 @@ function render(snap) {
   document.getElementById("system-count").textContent = system.length;
 
   renderExtensions(snap.extra["extensions.by_app"] || []);
+  applySelection(); // selection survives re-renders and reorders
   firstRender = false;
 
   // Resolve pending quits whose group vanished.
@@ -546,6 +552,55 @@ function toast(text) {
   document.getElementById("toasts").appendChild(t);
   setTimeout(() => t.remove(), 6000);
 }
+
+// --- keyboard navigation: / filter, ↑↓ select, ⏎ details, q quit ---
+let selectedId = null;
+
+function applySelection() {
+  for (const el of document.querySelectorAll("#apps .app")) {
+    el.classList.toggle("selected", el.dataset.id === selectedId);
+  }
+}
+
+document.addEventListener("keydown", e => {
+  const filter = document.getElementById("filter");
+  if (e.target === filter) {
+    if (e.key === "Escape") {
+      filter.value = ""; filter.dispatchEvent(new Event("input")); filter.blur();
+    }
+    return; // typing in the filter — no shortcuts
+  }
+  if (e.key === "/") {
+    e.preventDefault();
+    filter.focus();
+    return;
+  }
+
+  const rows = [...document.querySelectorAll("#apps .app")];
+  if (!rows.length) return;
+  const idx = rows.findIndex(el => el.dataset.id === selectedId);
+
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    e.preventDefault();
+    const next = e.key === "ArrowDown"
+      ? rows[Math.min(idx + 1, rows.length - 1)]
+      : rows[Math.max(idx - 1, 0)];
+    selectedId = next.dataset.id;
+    applySelection();
+    next.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  } else if (e.key === "Enter" && idx >= 0) {
+    e.preventDefault();
+    rows[idx].querySelector(".name").click();
+  } else if (e.key.toLowerCase() === "q" && idx >= 0) {
+    e.preventDefault();
+    rows[idx].querySelector(".quit")?.click(); // first q arms, second confirms
+  } else if (e.key === "Escape") {
+    selectedId = null;
+    expandedId = null;
+    applySelection();
+    if (lastSnap) render(lastSnap);
+  }
+});
 
 // --- live connection ---
 let lastMessage = 0;

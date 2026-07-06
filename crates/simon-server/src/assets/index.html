@@ -10,11 +10,13 @@
     --bg: #0f1115; --panel: #171a21; --panel2: #1d212b; --text: #e8eaf0;
     --muted: #8b93a7; --ok: #3fb96f; --warn: #e0a63c; --crit: #e05c5c;
     --accent: #5b8def; --radius: 14px; --ring: rgba(255,255,255,.06);
+    --shadow-sm: 0 1px 2px rgba(0,0,0,.25); --shadow-md: 0 2px 8px rgba(0,0,0,.35);
   }
   @media (prefers-color-scheme: light) {
     :root {
       --bg: #f4f5f7; --panel: #ffffff; --panel2: #eceef2; --text: #1c1f27;
       --muted: #5d6575; --ring: rgba(0,0,0,.08);
+      --shadow-sm: 0 1px 2px rgba(0,0,0,.06); --shadow-md: 0 2px 8px rgba(0,0,0,.10);
     }
   }
   * { box-sizing: border-box; }
@@ -75,12 +77,12 @@
     background: var(--panel); border-radius: var(--radius); padding: 13px 16px;
     display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
     cursor: default;
-    box-shadow: 0 1px 2px rgba(0,0,0,.25), inset 0 0 0 1px var(--ring);
+    box-shadow: var(--shadow-sm), inset 0 0 0 1px var(--ring);
     transition-property: transform, box-shadow;
     transition-duration: .15s;
   }
-  .app:hover { box-shadow: 0 2px 8px rgba(0,0,0,.35), inset 0 0 0 1px var(--ring); }
-  .app.selected { box-shadow: 0 2px 8px rgba(0,0,0,.35), inset 0 0 0 1.5px var(--accent); }
+  .app:hover { box-shadow: var(--shadow-md), inset 0 0 0 1px var(--ring); }
+  .app.selected { box-shadow: var(--shadow-md), inset 0 0 0 1.5px var(--accent); }
   .app .name { cursor: pointer; }
   .app .detail {
     display: none; width: 100%; padding-top: 10px; margin-top: 10px;

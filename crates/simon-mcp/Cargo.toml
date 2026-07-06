@@ -1,0 +1,26 @@
+[package]
+name = "simon-mcp"
+description = "MCP server: lets Claude answer 'what's eating my RAM?' with real data"
+edition.workspace = true
+rust-version.workspace = true
+version.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "simon-mcp"
+path = "src/main.rs"
+
+[dependencies]
+simon-core = { workspace = true }
+simon-client = { workspace = true }
+simon-plugin-api = { workspace = true, features = ["wire"] }
+simon-plugin-extensions = { workspace = true }
+rmcp = { workspace = true }
+tokio = { workspace = true }
+schemars = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+anyhow = { workspace = true }
+
+[lints]
+workspace = true

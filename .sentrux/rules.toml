@@ -1,0 +1,64 @@
+# simon architectural rules — enforced by `sentrux check` (quality gate).
+# These encode the ADRs: the contract crate stays at the bottom, the core
+# never knows about frontends, plugins depend only on the contract.
+
+[constraints]
+max_cycles = 0        # no dependency cycles, ever
+max_coupling = "B"    # keep module coupling healthy
+max_cc = 25           # cyclomatic complexity ceiling per function
+no_god_files = true   # no monolithic dumping grounds
+
+# Layer order: lower numbers must not import from higher ones.
+[[layers]]
+name = "contract"
+paths = ["crates/simon-plugin-api/*"]
+order = 0
+
+[[layers]]
+name = "engine"
+paths = ["crates/simon-core/*", "crates/plugins/*"]
+order = 1
+
+[[layers]]
+name = "transport"
+paths = ["crates/simon-client/*", "crates/simon-daemon/*"]
+order = 2
+
+[[layers]]
+name = "frontends"
+paths = ["crates/simon-cli/*", "crates/simon-server/*", "crates/simon-menubar/*", "crates/simon-mcp/*"]
+order = 3
+
+# ADR-001/007: the contract crate depends on nothing in the workspace.
+[[boundaries]]
+from = "crates/simon-plugin-api/*"
+to = "crates/simon-core/*"
+reason = "simon-plugin-api is the stable contract; it must never depend on the engine"
+
+# Plugins are ordinary crates on the contract — not on the engine.
+[[boundaries]]
+from = "crates/plugins/*"
+to = "crates/simon-core/*"
+reason = "plugins depend only on simon-plugin-api (ADR-007 serializable boundary)"
+
+# The client is types-only (used by thin consumers) — no engine.
+[[boundaries]]
+from = "crates/simon-client/*"
+to = "crates/simon-core/*"
+reason = "simon-client carries wire types only; embedding the engine defeats the daemon boundary"
+
+# The core never knows who consumes it (ADR-001: frontends are thin consumers).
+[[boundaries]]
+from = "crates/simon-core/*"
+to = "crates/simon-cli/*"
+reason = "the engine must not depend on frontends"
+
+[[boundaries]]
+from = "crates/simon-core/*"
+to = "crates/simon-server/*"
+reason = "the engine must not depend on frontends"
+
+[[boundaries]]
+from = "crates/simon-core/*"
+to = "crates/simon-daemon/*"
+reason = "the engine must not depend on transports"

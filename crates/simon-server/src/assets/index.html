@@ -18,7 +18,7 @@
   }
   .wrap { max-width: 760px; margin: 0 auto; padding: 28px 20px 60px; }
   header { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 20px; }
-  h1 { font-size: 22px; font-weight: 650; margin: 0; }
+  h1 { font-size: 22px; font-weight: 650; margin: 0; text-wrap: balance; }
   #live { font-size: 13px; color: var(--muted); }
   #live .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--ok); margin-right: 6px; vertical-align: 1px; transition: background .3s; }
   #live.stale .dot { background: var(--warn); }
@@ -37,22 +37,41 @@
   h2 { font-size: 15px; font-weight: 600; color: var(--muted); margin: 0 0 10px 4px; }
   .apps { display: flex; flex-direction: column; gap: 8px; }
   .app {
+    position: relative; overflow: hidden;
     background: var(--panel); border-radius: var(--radius); padding: 13px 16px;
     display: flex; align-items: center; gap: 12px;
+    box-shadow: 0 1px 2px rgba(0,0,0,.25), inset 0 0 0 1px rgba(255,255,255,.03);
+    transition-property: transform, box-shadow;
+    transition-duration: .15s;
+  }
+  .app:hover { box-shadow: 0 2px 8px rgba(0,0,0,.35), inset 0 0 0 1px rgba(255,255,255,.06); }
+  /* Relative memory meter: instant visual comparison across rows. */
+  .app .meter {
+    position: absolute; left: 0; bottom: 0; height: 2px; width: 0;
+    background: var(--accent); opacity: .55; border-radius: 1px;
+    transition-property: width; transition-duration: .6s;
   }
   .app .name { font-weight: 600; flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .app .name small { display: block; font-weight: 400; font-size: 12px; color: var(--muted); }
   .app .mem { font-variant-numeric: tabular-nums; font-weight: 600; width: 76px; text-align: right; }
   .app .cpu { font-variant-numeric: tabular-nums; font-size: 13px; color: var(--muted); width: 48px; text-align: right; }
+  .app .cpu.hot { color: var(--warn); font-weight: 600; }
   .badge { font-size: 11.5px; padding: 3px 8px; border-radius: 20px; background: var(--panel2); color: var(--muted); white-space: nowrap; }
   .quit {
-    border: 1px solid #2a3040; background: transparent; color: var(--text);
+    position: relative;
+    border: 0; box-shadow: inset 0 0 0 1px #2a3040, 0 1px 2px rgba(0,0,0,.2);
+    background: transparent; color: var(--text);
     border-radius: 8px; padding: 6px 12px; font-size: 13px; cursor: pointer;
+    transition-property: transform, box-shadow, background, color;
+    transition-duration: .15s;
   }
+  /* Extend the hit area to ≥40px without growing the visual. */
+  .quit::after { content: ""; position: absolute; inset: -6px; }
   .quit:hover { background: var(--panel2); }
-  .quit.confirm { border-color: var(--crit); color: var(--crit); }
+  .quit:active { transform: scale(0.96); }
+  .quit.confirm { box-shadow: inset 0 0 0 1px var(--crit); color: var(--crit); }
   .quit.pending { color: var(--muted); pointer-events: none; }
-  .quit.force { background: var(--crit); border-color: var(--crit); color: white; }
+  .quit.force { background: var(--crit); box-shadow: none; color: white; }
 
   details { margin-top: 18px; }
   summary { cursor: pointer; color: var(--muted); font-size: 13.5px; padding: 6px 4px; user-select: none; }
@@ -165,6 +184,16 @@ function renderApps(container, groups, quittable) {
   // frozen — reordering under the user's cursor makes them mis-click.
   // Values keep updating in place; order catches up afterwards.
   const frozen = pendingQuits.size > 0 || container.querySelector(".quit.confirm");
+  const topMem = groups.length ? Math.max(...groups.map(g => g.mem_bytes)) : 1;
+
+  // FLIP prep: remember where every row is before any reordering.
+  const firstRects = new Map();
+  if (!frozen) {
+    for (const el of container.children) {
+      firstRects.set(el.dataset.id, el.getBoundingClientRect().top);
+    }
+  }
+
   const seen = new Set();
   for (const g of groups) {
     seen.add(String(g.id));
@@ -173,7 +202,8 @@ function renderApps(container, groups, quittable) {
       el = document.createElement("div");
       el.className = "app";
       el.dataset.id = g.id;
-      el.innerHTML = `<span class="name"><span class="n"></span><small class="s"></small></span>
+      el.innerHTML = `<span class="meter"></span>
+        <span class="name"><span class="n"></span><small class="s"></small></span>
         <span class="badge"></span><span class="cpu"></span><span class="mem"></span>`;
       if (quittable) {
         const b = document.createElement("button");
@@ -186,8 +216,13 @@ function renderApps(container, groups, quittable) {
     el.querySelector(".n").textContent = g.display_name;
     el.querySelector(".s").textContent = g.human.summary;
     el.querySelector(".badge").textContent = badges[kindOf(g)] || kindOf(g);
-    el.querySelector(".cpu").textContent = Math.round(g.cpu_pct) + "%";
+    const cpu = el.querySelector(".cpu");
+    cpu.textContent = Math.round(g.cpu_pct) + "%";
+    cpu.classList.toggle("hot", g.cpu_pct >= 90);
+    cpu.title = g.human.cpu;
     el.querySelector(".mem").textContent = g.human.mem;
+    el.querySelector(".meter").style.width =
+      (g.mem_bytes / topMem * 100).toFixed(1) + "%";
     const btn = el.querySelector(".quit");
     if (btn && !pendingQuits.has(g.id) && !btn.classList.contains("confirm")) {
       btn.className = "quit";
@@ -198,6 +233,20 @@ function renderApps(container, groups, quittable) {
   }
   for (const el of [...container.children]) {
     if (!seen.has(el.dataset.id)) el.remove();
+  }
+
+  // FLIP play: rows glide to their new slot instead of teleporting.
+  if (!frozen) {
+    for (const el of container.children) {
+      const before = firstRects.get(el.dataset.id);
+      if (before === undefined) continue;
+      const delta = before - el.getBoundingClientRect().top;
+      if (Math.abs(delta) < 2) continue;
+      el.animate(
+        [{ transform: `translateY(${delta}px)` }, { transform: "translateY(0)" }],
+        { duration: 300, easing: "cubic-bezier(0.2, 0, 0, 1)" }
+      );
+    }
   }
 }
 
@@ -268,8 +317,21 @@ function renderExtensions(reports) {
       el.querySelector(".n").textContent = row.name;
       if (row.note) el.querySelector(".note").textContent = row.note;
       if (row.installed) {
-        el.querySelector(".inst").textContent = "installed: " + row.installed.join(", ");
-        el.querySelector(".inst").style.display = "block";
+        // A 20-name wall of text isn't scannable — show a few, expand on click.
+        const inst = el.querySelector(".inst");
+        inst.style.display = "block";
+        const SHOW = 5;
+        if (row.installed.length <= SHOW) {
+          inst.textContent = "installed: " + row.installed.join(", ");
+        } else {
+          const head = row.installed.slice(0, SHOW).join(", ");
+          inst.textContent = `installed: ${head} `;
+          const more = document.createElement("a");
+          more.textContent = `+${row.installed.length - SHOW} more`;
+          more.style.cssText = "color: var(--accent); cursor: pointer;";
+          more.onclick = () => { inst.textContent = "installed: " + row.installed.join(", "); };
+          inst.appendChild(more);
+        }
       }
       list.appendChild(el);
     }

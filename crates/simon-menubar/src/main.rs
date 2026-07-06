@@ -89,7 +89,14 @@ fn main() {
                         let mem = &snap.memory;
                         if mem.total > 0 {
                             let pct = mem.used as f64 / mem.total as f64 * 100.0;
-                            let title = format!("▲{pct:.0}%");
+                            // Pressure changes the glyph — a glance says
+                            // "fine" vs "something needs closing".
+                            let glyph = match mem.pressure {
+                                simon_plugin_api::Pressure::Ok => "▲",
+                                simon_plugin_api::Pressure::Warn => "◮",
+                                simon_plugin_api::Pressure::Critical => "⚠",
+                            };
+                            let title = format!("{glyph}{pct:.0}%");
                             if let Some(tray) = handle.tray_by_id("simon") {
                                 let _ = tray.set_title(Some(title));
                             }

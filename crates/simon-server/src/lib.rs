@@ -77,15 +77,20 @@ pub fn load_config() -> Result<Config, ServeError> {
 
 /// Blocking: brings up the runtime and serves until killed.
 pub fn serve(options: ServeOptions) -> Result<(), ServeError> {
-    if !options.bind.ip().is_loopback() && options.token.is_none() {
-        return Err(ServeError::TokenRequired { addr: options.bind });
-    }
-
     let hub = if options.daemon {
         Hub::daemon(options.daemon_socket.clone())?
     } else {
         Hub::embedded()
     };
+    serve_with(hub, options)
+}
+
+/// Like [`serve`], but with a caller-provided hub — a menu bar app shares
+/// one hub between its tray and the panel's HTTP server.
+pub fn serve_with(hub: Hub, options: ServeOptions) -> Result<(), ServeError> {
+    if !options.bind.ip().is_loopback() && options.token.is_none() {
+        return Err(ServeError::TokenRequired { addr: options.bind });
+    }
 
     let config = load_config()?;
     let mut notifiers: Vec<Box<dyn notify::Notifier>> = Vec::new();

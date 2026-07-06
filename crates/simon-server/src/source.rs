@@ -22,6 +22,8 @@ pub enum Happening {
     AppGone(String),
 }
 
+/// Cloneable: a menu bar tray and the HTTP server can share one hub.
+#[derive(Clone)]
 pub struct Hub {
     /// Latest snapshot, keep-latest semantics — WS handlers just `changed().await`.
     pub snapshots: tokio::sync::watch::Receiver<Arc<Snapshot>>,
@@ -30,6 +32,7 @@ pub struct Hub {
     backend: Backend,
 }
 
+#[derive(Clone)]
 enum Backend {
     Embedded(Arc<std::sync::Mutex<Engine>>),
     Daemon { socket: Option<std::path::PathBuf> },

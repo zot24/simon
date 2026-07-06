@@ -99,6 +99,11 @@
   <h2>What's using it</h2>
   <div class="apps" id="apps"></div>
 
+  <div id="ext-section" style="display:none">
+    <h2 style="margin-top:26px">Inside your apps</h2>
+    <div id="ext-hosts"></div>
+  </div>
+
   <details id="system-details">
     <summary>System &amp; background (safe to ignore) — <span id="system-count">0</span> items</summary>
     <div class="apps" id="system-apps"></div>
@@ -138,6 +143,8 @@ function render(snap) {
   renderApps(document.getElementById("apps"), main, true);
   renderApps(document.getElementById("system-apps"), system, false);
   document.getElementById("system-count").textContent = system.length;
+
+  renderExtensions(snap.extra["extensions.by_app"] || []);
 
   // Resolve pending quits whose group vanished.
   const alive = new Set(snap.apps.map(g => g.id));
@@ -230,6 +237,39 @@ async function doQuit(id, name, mem, btn, force) {
     pendingQuits.delete(id);
     toast(`Couldn't reach simon: ${e.message}`);
     btn.className = "quit"; btn.textContent = "Quit…";
+  }
+}
+
+function fmtBytes(n) {
+  if (n >= 1e9) return (n / 1e9).toFixed(1) + " GB";
+  if (n >= 1e6) return Math.round(n / 1e6) + " MB";
+  return Math.round(n / 1e3) + " KB";
+}
+
+function renderExtensions(reports) {
+  const section = document.getElementById("ext-section");
+  const container = document.getElementById("ext-hosts");
+  if (!reports.length) { section.style.display = "none"; return; }
+  section.style.display = "";
+  container.innerHTML = "";
+  for (const report of reports) {
+    const h = document.createElement("h2");
+    h.textContent = report.host;
+    h.style.cssText = "margin:14px 0 8px 4px; font-size:13.5px;";
+    container.appendChild(h);
+    const list = document.createElement("div");
+    list.className = "apps";
+    for (const row of report.rows) {
+      const el = document.createElement("div");
+      el.className = "app";
+      const note = row.note ? `<small class="s">${row.note}</small>` : "";
+      el.innerHTML = `<span class="name"><span class="n"></span>${note}</span>
+        <span class="cpu">${Math.round(row.cpu_pct)}%</span>
+        <span class="mem">${fmtBytes(row.mem_bytes)}</span>`;
+      el.querySelector(".n").textContent = row.name;
+      list.appendChild(el);
+    }
+    container.appendChild(list);
   }
 }
 

@@ -1,5 +1,7 @@
 [workspace]
-members = ["crates/*"]
+# simon-* glob keeps `crates/plugins` (a directory of crates, not a crate)
+# from being picked up as a member itself.
+members = ["crates/simon-*", "crates/plugins/*"]
 resolver = "3"
 
 [workspace.package]
@@ -28,6 +30,7 @@ simon-plugin-api = { path = "crates/simon-plugin-api" }
 simon-core = { path = "crates/simon-core" }
 simon-client = { path = "crates/simon-client" }
 simon-server = { path = "crates/simon-server" }
+simon-plugin-extensions = { path = "crates/plugins/simon-plugin-extensions" }
 
 [workspace.lints.rust]
 unsafe_code = "deny"

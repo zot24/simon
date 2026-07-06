@@ -12,6 +12,7 @@ path = "src/main.rs"
 
 [dependencies]
 simon-core = { workspace = true }
+simon-plugin-extensions = { workspace = true }
 simon-plugin-api = { workspace = true, features = ["wire"] }
 clap = { workspace = true }
 libc = { workspace = true }

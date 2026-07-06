@@ -1,0 +1,16 @@
+[package]
+name = "simon-plugin-extensions"
+description = "Attributes RAM/CPU inside apps to the extensions running in them (editors per-extension; browsers as a class)"
+edition.workspace = true
+rust-version.workspace = true
+version.workspace = true
+license.workspace = true
+
+[dependencies]
+simon-plugin-api = { workspace = true }
+sysinfo = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[lints]
+workspace = true

@@ -107,6 +107,35 @@ pub fn render(snap: &Snapshot, show_all: bool, color: bool) -> String {
     out
 }
 
+/// The `simon ext` view: what's running INSIDE your apps.
+pub fn render_extensions(snap: &Snapshot) -> String {
+    let Some(reports) = snap.extra.get("extensions.by_app").and_then(|v| v.as_array()) else {
+        return "No extension data yet — is the extensions plugin registered?\n".to_string();
+    };
+    if reports.is_empty() {
+        return "No extension-hosting apps (browsers, editors) are running right now.\n"
+            .to_string();
+    }
+
+    let mut out = String::new();
+    out.push_str("Inside your apps:\n");
+    for report in reports {
+        let host = report.get("host").and_then(|v| v.as_str()).unwrap_or("?");
+        out.push_str(&format!("\n{host}\n"));
+        let Some(rows) = report.get("rows").and_then(|v| v.as_array()) else { continue };
+        for row in rows {
+            let name = row.get("name").and_then(|v| v.as_str()).unwrap_or("?");
+            let mem = row.get("mem_bytes").and_then(|v| v.as_u64()).unwrap_or(0);
+            let name_short: String = name.chars().take(46).collect();
+            out.push_str(&format!("  {name_short:<46} {:>8}\n", humanize::bytes(mem)));
+            if let Some(note) = row.get("note").and_then(|v| v.as_str()) {
+                out.push_str(&format!("      ({note})\n"));
+            }
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

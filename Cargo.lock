@@ -1381,6 +1381,7 @@ dependencies = [
  "simon-client",
  "simon-core",
  "simon-plugin-api",
+ "simon-plugin-extensions",
  "simon-server",
 ]
 
@@ -1414,6 +1415,7 @@ dependencies = [
  "simon-client",
  "simon-core",
  "simon-plugin-api",
+ "simon-plugin-extensions",
 ]
 
 [[package]]
@@ -1427,6 +1429,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "simon-plugin-extensions"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "simon-plugin-api",
+ "sysinfo",
+]
+
+[[package]]
 name = "simon-server"
 version = "0.1.0"
 dependencies = [
@@ -1436,6 +1448,7 @@ dependencies = [
  "simon-client",
  "simon-core",
  "simon-plugin-api",
+ "simon-plugin-extensions",
  "thiserror",
  "tokio",
  "toml",

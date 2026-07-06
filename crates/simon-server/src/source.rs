@@ -40,6 +40,7 @@ fn build_engine() -> Engine {
         .collector(ProcCollector::new())
         .collector(MemCollector::new())
         .collector(CpuCollector::new())
+        .collector(simon_plugin_extensions::ExtensionsCollector::new())
         .enricher(GroupEnricher)
         .enricher(ClassifyEnricher)
         .enricher(HumanizeEnricher)

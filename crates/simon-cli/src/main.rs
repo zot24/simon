@@ -47,6 +47,8 @@ enum Cmd {
         #[arg(long)]
         pretty: bool,
     },
+    /// Which extensions are eating your RAM, inside browsers and editors
+    Ext,
     /// Serve the web dashboard + JSON/WebSocket API
     Serve {
         /// Address to bind (non-loopback requires --token)
@@ -115,6 +117,7 @@ fn build_engine() -> Engine {
         .collector(ProcCollector::new())
         .collector(MemCollector::new())
         .collector(CpuCollector::new())
+        .collector(simon_plugin_extensions::ExtensionsCollector::new())
         .enricher(GroupEnricher)
         .enricher(ClassifyEnricher)
         .enricher(HumanizeEnricher)
@@ -171,6 +174,10 @@ fn main() {
             Backend::Daemon(client) => watch_daemon(client, cli.all),
         },
         Some(Cmd::Quit { name, force, yes }) => quit(&mut backend, &name, force, yes),
+        Some(Cmd::Ext) => {
+            let snap = backend.snapshot();
+            print!("{}", render::render_extensions(&snap));
+        }
         Some(Cmd::Serve { .. }) => unreachable!("handled above"),
     }
 }

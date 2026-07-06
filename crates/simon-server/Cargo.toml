@@ -8,6 +8,7 @@ license.workspace = true
 
 [dependencies]
 simon-core = { workspace = true }
+simon-plugin-extensions = { workspace = true }
 simon-client = { workspace = true }
 simon-plugin-api = { workspace = true, features = ["wire"] }
 axum = { workspace = true }

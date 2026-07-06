@@ -9,7 +9,13 @@
   :root {
     --bg: #0f1115; --panel: #171a21; --panel2: #1d212b; --text: #e8eaf0;
     --muted: #8b93a7; --ok: #3fb96f; --warn: #e0a63c; --crit: #e05c5c;
-    --accent: #5b8def; --radius: 14px;
+    --accent: #5b8def; --radius: 14px; --ring: rgba(255,255,255,.06);
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg: #f4f5f7; --panel: #ffffff; --panel2: #eceef2; --text: #1c1f27;
+      --muted: #5d6575; --ring: rgba(0,0,0,.08);
+    }
   }
   * { box-sizing: border-box; }
   body {
@@ -49,28 +55,36 @@
   .list-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
   #filter {
     background: var(--panel); border: 0; border-radius: 8px; color: var(--text);
-    box-shadow: inset 0 0 0 1px rgba(255,255,255,.06);
+    box-shadow: inset 0 0 0 1px var(--ring);
     padding: 6px 12px; font: inherit; font-size: 13px; width: 180px;
     transition-property: box-shadow, width; transition-duration: .15s;
   }
   #filter:focus { outline: none; box-shadow: inset 0 0 0 1px var(--accent); width: 220px; }
   #filter::placeholder { color: var(--muted); }
+  #sort { display: inline-flex; background: var(--panel); border-radius: 8px; padding: 2px;
+          box-shadow: inset 0 0 0 1px var(--ring); }
+  #sort button {
+    border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 12.5px;
+    padding: 4px 10px; border-radius: 6px; cursor: pointer;
+    transition-property: background, color; transition-duration: .15s;
+  }
+  #sort button.on { background: var(--panel2); color: var(--text); }
   .apps { display: flex; flex-direction: column; gap: 8px; }
   .app {
     position: relative; overflow: hidden;
     background: var(--panel); border-radius: var(--radius); padding: 13px 16px;
     display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
     cursor: default;
-    box-shadow: 0 1px 2px rgba(0,0,0,.25), inset 0 0 0 1px rgba(255,255,255,.03);
+    box-shadow: 0 1px 2px rgba(0,0,0,.25), inset 0 0 0 1px var(--ring);
     transition-property: transform, box-shadow;
     transition-duration: .15s;
   }
-  .app:hover { box-shadow: 0 2px 8px rgba(0,0,0,.35), inset 0 0 0 1px rgba(255,255,255,.06); }
+  .app:hover { box-shadow: 0 2px 8px rgba(0,0,0,.35), inset 0 0 0 1px var(--ring); }
   .app.selected { box-shadow: 0 2px 8px rgba(0,0,0,.35), inset 0 0 0 1.5px var(--accent); }
   .app .name { cursor: pointer; }
   .app .detail {
     display: none; width: 100%; padding-top: 10px; margin-top: 10px;
-    box-shadow: 0 -1px 0 rgba(255,255,255,.06);
+    box-shadow: 0 -1px 0 var(--ring);
     font-size: 12.5px; color: var(--muted);
   }
   .app.expanded .detail { display: block; animation: fade-up .25s cubic-bezier(0.2, 0, 0, 1); }
@@ -91,7 +105,7 @@
   .badge { font-size: 11.5px; padding: 3px 8px; border-radius: 20px; background: var(--panel2); color: var(--muted); white-space: nowrap; }
   .quit {
     position: relative;
-    border: 0; box-shadow: inset 0 0 0 1px #2a3040, 0 1px 2px rgba(0,0,0,.2);
+    border: 0; box-shadow: inset 0 0 0 1px var(--ring), 0 1px 2px rgba(0,0,0,.2);
     background: transparent; color: var(--text);
     border-radius: 8px; padding: 6px 12px; font-size: 13px; cursor: pointer;
     transition-property: transform, box-shadow, background, color;
@@ -112,7 +126,7 @@
 
   #toasts { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; z-index: 10; }
   .toast {
-    background: var(--panel2); border: 1px solid #2a3040; border-radius: 10px;
+    background: var(--panel2); border: 1px solid var(--ring); border-radius: 10px;
     padding: 10px 16px; font-size: 14px; box-shadow: 0 6px 24px rgba(0,0,0,.4);
     animation: rise .25s ease;
   }
@@ -135,7 +149,7 @@
   }
 
   ::-webkit-scrollbar { width: 10px; }
-  ::-webkit-scrollbar-thumb { background: #2a3040; border-radius: 5px; border: 2px solid var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--panel2); border-radius: 5px; border: 2px solid var(--bg); }
   ::-webkit-scrollbar-track { background: transparent; }
 
   @media (prefers-reduced-motion: reduce) {
@@ -173,6 +187,10 @@
 
   <div class="list-head">
     <h2>What's using it</h2>
+    <span style="flex:1"></span>
+    <div id="sort" role="tablist" aria-label="sort by">
+      <button data-k="mem" class="on" role="tab">Memory</button><button data-k="cpu" role="tab">CPU</button>
+    </div>
     <input id="filter" type="search" placeholder="filter apps…" autocomplete="off">
   </div>
   <div class="apps" id="apps"></div>
@@ -211,6 +229,14 @@ const history = { mem: [], cpu: [], apps: new Map() };
 let firstRender = true;
 let expandedId = null;   // click-to-expand row
 let filterText = "";
+let sortBy = "mem";
+for (const b of document.querySelectorAll("#sort button")) {
+  b.onclick = () => {
+    sortBy = b.dataset.k;
+    for (const x of document.querySelectorAll("#sort button")) x.classList.toggle("on", x === b);
+    if (lastSnap) render(lastSnap);
+  };
+}
 let lastExtReports = [];
 
 document.getElementById("filter").addEventListener("input", e => {
@@ -292,9 +318,10 @@ function render(snap) {
   drawSpark("cpu-spark", history.cpu, cpuPct >= 75 ? "var(--crit)" : "var(--ok)", 1);
 
   const main = [], system = [];
-  const visible = filterText
+  let visible = filterText
     ? snap.apps.filter(g => g.display_name.toLowerCase().includes(filterText))
-    : snap.apps;
+    : [...snap.apps];
+  if (sortBy === "cpu") visible.sort((a, b) => b.cpu_pct - a.cpu_pct);
   for (const g of visible) (kindOf(g) === "System" ? system : main).push(g);
 
   const noMatch = document.getElementById("no-match");

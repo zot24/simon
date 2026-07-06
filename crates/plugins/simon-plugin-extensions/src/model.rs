@@ -34,6 +34,10 @@ pub struct ExtRow {
     pub pids: Vec<u32>,
     /// Fidelity honesty, rendered verbatim by UIs.
     pub note: Option<String>,
+    /// For aggregate rows: the installed extensions this bucket covers
+    /// (names only — the host doesn't reveal per-extension usage).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub installed: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -187,6 +191,7 @@ fn analyze_editors(
                     cpu_pct: 0.0,
                     pids: Vec::new(),
                     note: Some("spawned by extensions we couldn't identify".into()),
+                    installed: None,
                 };
                 for pid in &ordered {
                     let Some(p) = by_pid.get(pid) else { continue };
@@ -200,6 +205,7 @@ fn analyze_editors(
                                     cpu_pct: 0.0,
                                     pids: Vec::new(),
                                     note: None,
+                                    installed: None,
                                 });
                             row.mem_bytes += p.rss_bytes;
                             row.cpu_pct += p.cpu_pct;
@@ -228,6 +234,7 @@ fn analyze_editors(
                     cpu_pct: host.cpu_pct,
                     pids: vec![host.pid],
                     note: Some("shared extension host — not splittable per extension".into()),
+                    installed: None,
                 });
             }
         }
@@ -317,6 +324,8 @@ fn analyze_browsers(procs: &[RawProc]) -> Vec<HostReport> {
                 ext_procs.len(),
                 if ext_procs.len() == 1 { "" } else { "es" }
             )),
+            // Filled by the collector from the browser profile on disk.
+            installed: None,
         };
         reports.push(HostReport {
             host: browser.to_string(),
@@ -355,6 +364,7 @@ fn analyze_raycast(
             cpu_pct: p.cpu_pct,
             pids: vec![p.pid],
             note: Some("Raycast runs every extension in one process — not splittable".into()),
+            installed: None,
         })
         .collect();
 

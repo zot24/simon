@@ -11,21 +11,27 @@
 //! Data lands in `Snapshot.extra["extensions.by_app"]`; graduation to a
 //! typed field is an open ADR.
 
+mod browser_profile;
 mod model;
 
 pub use model::{ExtRow, HostKind, HostReport, RawProc, analyze};
 
 use std::collections::HashMap;
 use std::path::Path;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use simon_plugin_api::{CollectCtx, Collector, Metric, MetricValue, PluginError};
 use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
+
+/// Installed-extension lists change rarely; rescan the profile this often.
+const INSTALLED_TTL: Duration = Duration::from_secs(300);
 
 pub struct ExtensionsCollector {
     sys: System,
     /// package.json displayName cache, keyed by extension dir name.
     names: HashMap<String, String>,
+    /// Per-browser installed-extension names, TTL-cached (fs scans).
+    installed: HashMap<String, (Instant, Vec<String>)>,
     home: String,
 }
 
@@ -34,8 +40,22 @@ impl ExtensionsCollector {
         Self {
             sys: System::new(),
             names: HashMap::new(),
+            installed: HashMap::new(),
             home: std::env::var("HOME").unwrap_or_default(),
         }
+    }
+
+    fn installed_for(&mut self, browser: &str) -> Vec<String> {
+        if let Some((at, cached)) = self.installed.get(browser)
+            && at.elapsed() < INSTALLED_TTL
+        {
+            return cached.clone();
+        }
+        let names =
+            browser_profile::installed_extensions(browser, Path::new(&self.home));
+        self.installed
+            .insert(browser.to_string(), (Instant::now(), names.clone()));
+        names
     }
 
     /// "ms-python.vscode-pylance" → "Pylance" via the extension's
@@ -130,6 +150,21 @@ impl Collector for ExtensionsCollector {
                 if let Some(source) = row.source.clone() {
                     row.name = self.display_name(&source);
                 }
+            }
+        }
+
+        // Browser aggregates: attach the installed-extension names from the
+        // profile on disk — "this memory belongs to some of these".
+        for report in &mut reports {
+            if report.kind != HostKind::Browser {
+                continue;
+            }
+            let installed = self.installed_for(&report.host.clone());
+            if installed.is_empty() {
+                continue;
+            }
+            for row in &mut report.rows {
+                row.installed = Some(installed.clone());
             }
         }
 

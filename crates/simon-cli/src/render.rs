@@ -131,6 +131,14 @@ pub fn render_extensions(snap: &Snapshot) -> String {
             if let Some(note) = row.get("note").and_then(|v| v.as_str()) {
                 out.push_str(&format!("      ({note})\n"));
             }
+            if let Some(installed) = row.get("installed").and_then(|v| v.as_array()) {
+                let names: Vec<&str> =
+                    installed.iter().filter_map(|v| v.as_str()).collect();
+                out.push_str(&format!(
+                    "      installed: {}\n",
+                    names.join(", ")
+                ));
+            }
         }
     }
     out

@@ -262,11 +262,15 @@ function renderExtensions(reports) {
     for (const row of report.rows) {
       const el = document.createElement("div");
       el.className = "app";
-      const note = row.note ? `<small class="s">${row.note}</small>` : "";
-      el.innerHTML = `<span class="name"><span class="n"></span>${note}</span>
+      el.innerHTML = `<span class="name"><span class="n"></span><small class="s note"></small><small class="s inst"></small></span>
         <span class="cpu">${Math.round(row.cpu_pct)}%</span>
         <span class="mem">${fmtBytes(row.mem_bytes)}</span>`;
       el.querySelector(".n").textContent = row.name;
+      if (row.note) el.querySelector(".note").textContent = row.note;
+      if (row.installed) {
+        el.querySelector(".inst").textContent = "installed: " + row.installed.join(", ");
+        el.querySelector(".inst").style.display = "block";
+      }
       list.appendChild(el);
     }
     container.appendChild(list);

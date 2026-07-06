@@ -90,10 +90,16 @@ pub fn render(snap: &Snapshot, show_all: bool, color: bool) -> String {
         } else {
             String::new()
         };
+        let cpu_cell = format!("{:>4.0}%", g.cpu_pct);
+        // A whole busy core deserves attention — match the dashboard's cue.
+        let cpu_cell = if color && g.cpu_pct >= 90.0 {
+            cpu_cell.yellow().bold().to_string()
+        } else {
+            cpu_cell
+        };
         out.push_str(&format!(
-            "{name:<name_width$}  {:>8}  {:>4.0}%  {}{procs}\n",
+            "{name:<name_width$}  {:>8}  {cpu_cell}  {}{procs}\n",
             g.human.mem,
-            g.cpu_pct,
             kind_badge(&g.kind),
         ));
     }
@@ -103,6 +109,14 @@ pub fn render(snap: &Snapshot, show_all: bool, color: bool) -> String {
         out.push_str(&format!(
             "\n({hidden} system items hidden — safe to ignore; --all to show)\n"
         ));
+    }
+    if snap
+        .extra
+        .get("extensions.by_app")
+        .and_then(|v| v.as_array())
+        .is_some_and(|r| !r.is_empty())
+    {
+        out.push_str("(some apps host extensions — `simon ext` looks inside them)\n");
     }
     out
 }
@@ -126,8 +140,12 @@ pub fn render_extensions(snap: &Snapshot) -> String {
         for row in rows {
             let name = row.get("name").and_then(|v| v.as_str()).unwrap_or("?");
             let mem = row.get("mem_bytes").and_then(|v| v.as_u64()).unwrap_or(0);
-            let name_short: String = name.chars().take(46).collect();
-            out.push_str(&format!("  {name_short:<46} {:>8}\n", humanize::bytes(mem)));
+            let cpu = row.get("cpu_pct").and_then(|v| v.as_f64()).unwrap_or(0.0);
+            let name_short: String = name.chars().take(42).collect();
+            out.push_str(&format!(
+                "  {name_short:<42} {:>8}  {cpu:>4.0}%\n",
+                humanize::bytes(mem)
+            ));
             if let Some(note) = row.get("note").and_then(|v| v.as_str()) {
                 out.push_str(&format!("      ({note})\n"));
             }

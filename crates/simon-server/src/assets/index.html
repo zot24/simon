@@ -32,7 +32,17 @@
   .bar > div { height: 100%; border-radius: 4px; background: var(--ok); transition: width .6s ease, background .6s; }
   .bar.warn > div { background: var(--warn); }
   .bar.crit > div { background: var(--crit); }
-  .gauge .sentence { font-size: 13.5px; color: var(--muted); min-height: 2.6em; }
+  .gauge .sentence { font-size: 13.5px; color: var(--muted); min-height: 2.6em; text-wrap: pretty; }
+  .spark { display: block; width: 100%; height: 26px; margin-top: 8px; opacity: .8; }
+  .spark polyline { fill: none; stroke: var(--muted); stroke-width: 1.5; }
+  .spark .area { fill: currentColor; opacity: .12; stroke: none; }
+
+  .trend { font-size: 11px; width: 14px; text-align: center; }
+  .trend.up { color: var(--warn); }
+  .trend.down { color: var(--ok); }
+
+  @keyframes fade-up { from { opacity: 0; transform: translateY(6px); } }
+  .app.enter { animation: fade-up .35s cubic-bezier(0.2, 0, 0, 1) backwards; }
 
   h2 { font-size: 15px; font-weight: 600; color: var(--muted); margin: 0 0 10px 4px; }
   .apps { display: flex; flex-direction: column; gap: 8px; }
@@ -106,12 +116,14 @@
       <div class="amount" id="mem-amount">—</div>
       <div class="bar" id="mem-bar"><div style="width:0%"></div></div>
       <div class="sentence" id="mem-sentence"></div>
+      <svg class="spark" id="mem-spark" viewBox="0 0 100 26" preserveAspectRatio="none"></svg>
     </div>
     <div class="gauge">
       <div class="label">Processor</div>
       <div class="amount" id="cpu-amount">—</div>
       <div class="bar" id="cpu-bar"><div style="width:0%"></div></div>
       <div class="sentence" id="cpu-sentence"></div>
+      <svg class="spark" id="cpu-spark" viewBox="0 0 100 26" preserveAspectRatio="none"></svg>
     </div>
   </div>
 
@@ -141,7 +153,60 @@ const kindOf = g => typeof g.kind === "string" ? g.kind : Object.keys(g.kind)[0]
 // pendingQuits: groupId -> {name, mem, since, el}
 const pendingQuits = new Map();
 
+// In-page history (~3 min at 1 s ticks) for sparklines and trends.
+const HISTORY = 180;
+const history = { mem: [], cpu: [], apps: new Map() };
+let firstRender = true;
+
+function pushHistory(snap) {
+  const ratio = snap.memory.total ? snap.memory.used / snap.memory.total : 0;
+  history.mem.push(ratio);
+  history.cpu.push(Math.min(snap.cpu.aggregate_pct / 100, 1));
+  if (history.mem.length > HISTORY) { history.mem.shift(); history.cpu.shift(); }
+  const seen = new Set();
+  for (const g of snap.apps) {
+    seen.add(g.id);
+    const series = history.apps.get(g.id) || [];
+    series.push(g.mem_bytes);
+    if (series.length > HISTORY) series.shift();
+    history.apps.set(g.id, series);
+  }
+  for (const id of history.apps.keys()) {
+    if (!seen.has(id)) history.apps.delete(id);
+  }
+}
+
+function drawSpark(svgId, series, color, fixedMax) {
+  const svg = document.getElementById(svgId);
+  if (series.length < 2) { svg.innerHTML = ""; return; }
+  // Absolute scale for bounded gauges — relative scaling would make a
+  // flat 75% memory line wiggle like a seismograph.
+  const max = fixedMax || Math.max(...series, 0.001);
+  const pts = series.map((v, i) => {
+    const x = (i / (series.length - 1)) * 100; // always full width
+    const y = 24 - (v / max) * 20;
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  });
+  const lastX = pts[pts.length - 1].split(",")[0];
+  const firstX = pts[0].split(",")[0];
+  svg.style.color = color;
+  svg.innerHTML =
+    `<polygon class="area" points="${firstX},26 ${pts.join(" ")} ${lastX},26"></polygon>` +
+    `<polyline points="${pts.join(" ")}" stroke="${color}"></polyline>`;
+}
+
+/// Direction of an app's memory over the visible history window.
+function trendOf(id, current) {
+  const series = history.apps.get(id);
+  if (!series || series.length < 15) return "";
+  const past = series[Math.max(0, series.length - 60)];
+  const delta = current - past;
+  if (Math.abs(delta) < Math.max(past * 0.05, 25_000_000)) return "";
+  return delta > 0 ? "up" : "down";
+}
+
 function render(snap) {
+  pushHistory(snap);
   const mem = snap.memory;
   const ratio = mem.total ? mem.used / mem.total : 0;
   document.getElementById("mem-amount").textContent = snap.extra["human.memory_amounts"] || "";
@@ -157,6 +222,12 @@ function render(snap) {
   cpuBar.firstElementChild.style.width = cpuPct.toFixed(1) + "%";
   document.getElementById("cpu-sentence").textContent = snap.extra["human.cpu"] || "";
 
+  drawSpark("mem-spark",
+    history.mem,
+    mem.pressure === "Critical" ? "var(--crit)" : mem.pressure === "Warn" ? "var(--warn)" : "var(--ok)",
+    1);
+  drawSpark("cpu-spark", history.cpu, cpuPct >= 75 ? "var(--crit)" : "var(--ok)", 1);
+
   const main = [], system = [];
   for (const g of snap.apps) (kindOf(g) === "System" ? system : main).push(g);
   renderApps(document.getElementById("apps"), main, true);
@@ -164,6 +235,7 @@ function render(snap) {
   document.getElementById("system-count").textContent = system.length;
 
   renderExtensions(snap.extra["extensions.by_app"] || []);
+  firstRender = false;
 
   // Resolve pending quits whose group vanished.
   const alive = new Set(snap.apps.map(g => g.id));
@@ -204,12 +276,19 @@ function renderApps(container, groups, quittable) {
       el.dataset.id = g.id;
       el.innerHTML = `<span class="meter"></span>
         <span class="name"><span class="n"></span><small class="s"></small></span>
+        <span class="trend"></span>
         <span class="badge"></span><span class="cpu"></span><span class="mem"></span>`;
       if (quittable) {
         const b = document.createElement("button");
         b.className = "quit";
         b.textContent = "Quit…";
         el.appendChild(b);
+      }
+      // Staggered entrance on first load only — updates must not re-animate.
+      if (firstRender) {
+        el.classList.add("enter");
+        el.style.animationDelay = Math.min(container.children.length * 45, 500) + "ms";
+        el.addEventListener("animationend", () => el.classList.remove("enter"), { once: true });
       }
       container.appendChild(el);
     }
@@ -223,6 +302,11 @@ function renderApps(container, groups, quittable) {
     el.querySelector(".mem").textContent = g.human.mem;
     el.querySelector(".meter").style.width =
       (g.mem_bytes / topMem * 100).toFixed(1) + "%";
+    const trend = trendOf(g.id, g.mem_bytes);
+    const trendEl = el.querySelector(".trend");
+    trendEl.className = "trend " + trend;
+    trendEl.textContent = trend === "up" ? "▲" : trend === "down" ? "▼" : "";
+    trendEl.title = trend === "up" ? "memory growing" : trend === "down" ? "memory shrinking" : "";
     const btn = el.querySelector(".quit");
     if (btn && !pendingQuits.has(g.id) && !btn.classList.contains("confirm")) {
       btn.className = "quit";

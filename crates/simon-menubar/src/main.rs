@@ -1,39 +1,110 @@
 //! simon in the menu bar: a live memory readout in the tray title, and the
-//! full Phase 3 dashboard as a native panel (served by an embedded
-//! simon-server on loopback — 100% asset reuse, per ADR-009).
+//! full Phase 3 dashboard as a popover panel that drops from the tray icon
+//! (served by an embedded simon-server on loopback — 100% asset reuse, per
+//! ADR-009).
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use std::net::SocketAddr;
-use std::time::Duration;
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 use simon_server::source::Hub;
 use tauri::menu::{MenuBuilder, MenuItemBuilder};
-use tauri::tray::TrayIconBuilder;
-use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::{Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
+use tauri_plugin_positioner::{Position, WindowExt};
+#[cfg(target_os = "macos")]
+use window_vibrancy::{apply_vibrancy, NSVisualEffectMaterial, NSVisualEffectState};
 
 /// Loopback port for the embedded panel server (distinct from the default
 /// 9090 so `simon serve` can run simultaneously).
 const PANEL_ADDR: &str = "127.0.0.1:9414";
 
-fn panel_url() -> tauri::Url {
+/// Window label for the popover panel.
+const PANEL_LABEL: &str = "panel";
+
+/// Corner radius of the popover — matches the native menu/popover material.
+#[cfg(target_os = "macos")]
+const PANEL_RADIUS: f64 = 12.0;
+
+/// The dashboard URL, plain — used for "Open in browser".
+fn dashboard_url() -> tauri::Url {
     format!("http://{PANEL_ADDR}/").parse().expect("static url parses")
 }
 
-fn open_panel(app: &tauri::AppHandle) {
-    if let Some(existing) = app.get_webview_window("panel") {
-        let _ = existing.show();
-        let _ = existing.set_focus();
-        return;
-    }
-    let built = WebviewWindowBuilder::new(app, "panel", WebviewUrl::External(panel_url()))
+/// The panel variant: `?panel=1` tells the page to drop its opaque background
+/// so the window's frosted vibrancy shows through (the browser view stays solid).
+fn panel_url() -> tauri::Url {
+    format!("http://{PANEL_ADDR}/?panel=1").parse().expect("static url parses")
+}
+
+/// Debounce for the click that dismisses the popover: when the icon is clicked
+/// while the panel is open, the blur-hide and the tray-click race each other.
+/// Ignoring a re-open within this window makes the second click reliably close
+/// the panel instead of flickering it back open.
+struct Popover {
+    last_hidden: Mutex<Instant>,
+}
+
+fn build_panel(app: &tauri::AppHandle) -> tauri::Result<tauri::WebviewWindow> {
+    // Borderless, floating, off-taskbar: a panel, not a window you manage.
+    // Transparent so the native vibrancy material shows through (macOS).
+    let window = WebviewWindowBuilder::new(app, PANEL_LABEL, WebviewUrl::External(panel_url()))
         .title("simon")
         .inner_size(420.0, 640.0)
-        .resizable(true)
-        .build();
-    if let Err(e) = built {
-        eprintln!("simon-menubar: panel failed to open: {e}");
+        .resizable(false)
+        .decorations(false)
+        .transparent(true)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .visible(false)
+        .build()?;
+
+    // The macOS popover look: frosted background, rounded corners, soft shadow.
+    #[cfg(target_os = "macos")]
+    {
+        let _ = apply_vibrancy(
+            &window,
+            NSVisualEffectMaterial::Popover,
+            Some(NSVisualEffectState::Active),
+            Some(PANEL_RADIUS),
+        );
+        let _ = window.set_shadow(true);
     }
+
+    Ok(window)
+}
+
+/// Toggle the popover: closed → drop it under the tray icon; open → dismiss it.
+fn toggle_panel(app: &tauri::AppHandle) {
+    let window = match app.get_webview_window(PANEL_LABEL) {
+        Some(w) => w,
+        None => match build_panel(app) {
+            Ok(w) => w,
+            Err(e) => {
+                eprintln!("simon-menubar: panel failed to open: {e}");
+                return;
+            }
+        },
+    };
+
+    let popover = app.state::<Popover>();
+    if window.is_visible().unwrap_or(false) {
+        let _ = window.hide();
+        *popover.last_hidden.lock().expect("popover state") = Instant::now();
+        return;
+    }
+
+    // The same click that opens can be the click that just blurred it shut —
+    // don't bounce it straight back open.
+    if popover.last_hidden.lock().expect("popover state").elapsed() < Duration::from_millis(250) {
+        return;
+    }
+
+    let _ = window.move_window(Position::TrayBottomCenter);
+    let _ = window.show();
+    let _ = window.set_focus();
 }
 
 fn main() {
@@ -53,29 +124,59 @@ fn main() {
     }
 
     tauri::Builder::default()
+        .plugin(tauri_plugin_positioner::init())
+        .manage(Popover {
+            // Start well in the past so the first click opens immediately.
+            last_hidden: Mutex::new(Instant::now() - Duration::from_secs(1)),
+        })
+        // Click-away dismissal: when the panel loses focus, tuck it back in.
+        .on_window_event(|window, event| {
+            if window.label() == PANEL_LABEL {
+                if let WindowEvent::Focused(false) = event {
+                    let _ = window.hide();
+                    if let Some(popover) = window.app_handle().try_state::<Popover>() {
+                        *popover.last_hidden.lock().expect("popover state") = Instant::now();
+                    }
+                }
+            }
+        })
         .setup(move |app| {
             // Menu bar app: no dock icon.
             #[cfg(target_os = "macos")]
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);
 
-            let open = MenuItemBuilder::with_id("open", "Open simon panel").build(app)?;
+            // Right-click menu keeps the escape hatches; left-click is the panel.
             let dashboard =
                 MenuItemBuilder::with_id("browser", "Open in browser").build(app)?;
             let quit = MenuItemBuilder::with_id("quit", "Quit simon").build(app)?;
-            let menu = MenuBuilder::new(app).items(&[&open, &dashboard, &quit]).build()?;
+            let menu = MenuBuilder::new(app).items(&[&dashboard, &quit]).build()?;
 
             TrayIconBuilder::with_id("simon")
                 .title("▲ …")
                 .menu(&menu)
+                // Left-click drops the panel; the menu is right-click only.
+                .show_menu_on_left_click(false)
                 .on_menu_event(|app, event| match event.id().as_ref() {
-                    "open" => open_panel(app),
                     "browser" => {
                         let _ = std::process::Command::new("open")
-                            .arg(panel_url().to_string())
+                            .arg(dashboard_url().to_string())
                             .spawn();
                     }
                     "quit" => app.exit(0),
                     _ => {}
+                })
+                .on_tray_icon_event(|tray, event| {
+                    let app = tray.app_handle();
+                    // Feed the plugin so TrayBottomCenter knows where the icon is.
+                    tauri_plugin_positioner::on_tray_event(app, &event);
+                    if let TrayIconEvent::Click {
+                        button: MouseButton::Left,
+                        button_state: MouseButtonState::Up,
+                        ..
+                    } = event
+                    {
+                        toggle_panel(app);
+                    }
                 })
                 .build(app)?;
 

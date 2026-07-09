@@ -5,6 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>simon — your Mac right now</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='2' width='28' height='28' rx='8' fill='%233fb96f'/%3E%3Cpath d='M8 20 L13 14 L18 17 L24 10' stroke='%230f1115' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<script>
+  // In the menu bar popover (?panel=1) the window paints its own frosted
+  // vibrancy; drop the opaque page background so it shows through. Set before
+  // first paint to avoid a white flash. The browser view keeps its solid bg.
+  if (new URLSearchParams(location.search).has("panel")) {
+    document.documentElement.classList.add("panel");
+  }
+</script>
 <style>
   :root {
     --bg: #0f1115; --panel: #171a21; --panel2: #1d212b; --text: #e8eaf0;
@@ -159,6 +167,40 @@
       animation-duration: 0.01ms !important;
       transition-duration: 0.01ms !important;
     }
+  }
+
+  /* Menu bar popover: the page floats on the window's native frosted
+     vibrancy, so the base goes transparent and cards become translucent
+     overlays rather than opaque panels. */
+  html.panel, html.panel body { background: transparent; }
+  html.panel {
+    --bg: transparent;
+    --panel: rgba(140, 150, 170, .14);
+    --panel2: rgba(140, 150, 170, .24);
+    --ring: rgba(255, 255, 255, .10);
+    --shadow-sm: none;
+    --shadow-md: 0 1px 6px rgba(0, 0, 0, .18);
+  }
+  @media (prefers-color-scheme: light) {
+    html.panel {
+      --panel: rgba(255, 255, 255, .55);
+      --panel2: rgba(0, 0, 0, .05);
+      --ring: rgba(0, 0, 0, .07);
+      --shadow-md: 0 1px 6px rgba(0, 0, 0, .10);
+    }
+  }
+  /* Cards read as a single frosted surface — no double-shadow, hairline only. */
+  html.panel .app, html.panel .gauge { box-shadow: inset 0 0 0 1px var(--ring); }
+  html.panel .app:hover { box-shadow: inset 0 0 0 1px var(--ring), var(--shadow-md); }
+  /* Compact, native-feeling header: smaller title, quieter live pill. */
+  html.panel h1 { font-size: 16px; font-weight: 600; }
+  html.panel #live { font-size: 12px; }
+  html.panel header { margin-bottom: 14px; }
+  html.panel .wrap { padding-top: 14px; }
+  /* Overlay scrollbar that doesn't carve a track out of the frosting. */
+  html.panel ::-webkit-scrollbar { width: 8px; }
+  html.panel ::-webkit-scrollbar-thumb {
+    background: var(--panel2); border: 2px solid transparent; background-clip: padding-box;
   }
 
   /* Narrow layout: the menu bar panel is a 420px window. */

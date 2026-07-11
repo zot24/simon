@@ -13,7 +13,6 @@ use simon_server::source::Hub;
 use tauri::menu::{MenuBuilder, MenuItemBuilder};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
-use tauri_plugin_positioner::{Position, WindowExt};
 #[cfg(target_os = "macos")]
 use window_vibrancy::{apply_vibrancy, NSVisualEffectMaterial, NSVisualEffectState};
 
@@ -59,6 +58,9 @@ fn build_panel(app: &tauri::AppHandle) -> tauri::Result<tauri::WebviewWindow> {
         .always_on_top(true)
         .skip_taskbar(true)
         .visible(false)
+        // Popovers must act on the first click: without this, macOS spends
+        // the click activating the window and buttons appear dead.
+        .accept_first_mouse(true)
         .build()?;
 
     // The macOS popover look: frosted background, rounded corners, soft shadow.
@@ -76,8 +78,32 @@ fn build_panel(app: &tauri::AppHandle) -> tauri::Result<tauri::WebviewWindow> {
     Ok(window)
 }
 
+/// Drop the panel centered under the tray icon, clamped to the icon's screen.
+/// Every step degrades gracefully — worst case the panel opens where it last
+/// was, never a panic (a hidden window can legitimately have no monitor yet).
+fn position_under_tray(window: &tauri::WebviewWindow, rect: &tauri::Rect) {
+    // tray-icon emits physical pixels; the 1.0 conversion is a no-op.
+    let tray_pos = rect.position.to_physical::<f64>(1.0);
+    let tray_size = rect.size.to_physical::<f64>(1.0);
+    let Ok(win) = window.outer_size() else { return };
+
+    // On macOS the rect's y is already the bottom edge of the menu bar item.
+    let mut x = tray_pos.x + tray_size.width / 2.0 - f64::from(win.width) / 2.0;
+    let y = tray_pos.y;
+
+    if let Ok(Some(monitor)) = window.monitor_from_point(tray_pos.x, tray_pos.y) {
+        let min_x = f64::from(monitor.position().x) + 8.0;
+        let max_x = f64::from(monitor.position().x) + f64::from(monitor.size().width)
+            - f64::from(win.width)
+            - 8.0;
+        x = x.clamp(min_x, max_x.max(min_x));
+    }
+
+    let _ = window.set_position(tauri::PhysicalPosition::new(x.round() as i32, y.round() as i32));
+}
+
 /// Toggle the popover: closed → drop it under the tray icon; open → dismiss it.
-fn toggle_panel(app: &tauri::AppHandle) {
+fn toggle_panel(app: &tauri::AppHandle, tray_rect: &tauri::Rect) {
     let window = match app.get_webview_window(PANEL_LABEL) {
         Some(w) => w,
         None => match build_panel(app) {
@@ -102,7 +128,7 @@ fn toggle_panel(app: &tauri::AppHandle) {
         return;
     }
 
-    let _ = window.move_window(Position::TrayBottomCenter);
+    position_under_tray(&window, tray_rect);
     let _ = window.show();
     let _ = window.set_focus();
 }
@@ -124,7 +150,6 @@ fn main() {
     }
 
     tauri::Builder::default()
-        .plugin(tauri_plugin_positioner::init())
         .manage(Popover {
             // Start well in the past so the first click opens immediately.
             last_hidden: Mutex::new(Instant::now() - Duration::from_secs(1)),
@@ -166,16 +191,14 @@ fn main() {
                     _ => {}
                 })
                 .on_tray_icon_event(|tray, event| {
-                    let app = tray.app_handle();
-                    // Feed the plugin so TrayBottomCenter knows where the icon is.
-                    tauri_plugin_positioner::on_tray_event(app, &event);
                     if let TrayIconEvent::Click {
                         button: MouseButton::Left,
                         button_state: MouseButtonState::Up,
+                        rect,
                         ..
                     } = event
                     {
-                        toggle_panel(app);
+                        toggle_panel(tray.app_handle(), &rect);
                     }
                 })
                 .build(app)?;

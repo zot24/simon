@@ -192,6 +192,14 @@
   /* Cards read as a single frosted surface — no double-shadow, hairline only. */
   html.panel .app, html.panel .gauge { box-shadow: inset 0 0 0 1px var(--ring); }
   html.panel .app:hover { box-shadow: inset 0 0 0 1px var(--ring), var(--shadow-md); }
+  /* Gauges, popover edition: the graph IS the gauge. The fill bar duplicates
+     what the sparkline already shows, and per-second number flicker reads as
+     noise in a small panel — one calm trend line instead. */
+  html.panel .gauge .bar { display: none; }
+  html.panel .gauge .spark { height: 44px; margin-top: 10px; opacity: 1; }
+  html.panel .gauge .spark .area { opacity: .16; }
+  html.panel .gauge .amount { font-size: 17px; margin: 4px 0 0; }
+  html.panel .gauge .sentence { font-size: 12.5px; }
   /* Compact, native-feeling header: smaller title, quieter live pill. */
   html.panel h1 { font-size: 16px; font-weight: 600; }
   html.panel #live { font-size: 12px; }
@@ -354,24 +362,40 @@ function trendOf(id, current) {
   return delta > 0 ? "up" : "down";
 }
 
+const PANEL = document.documentElement.classList.contains("panel");
+let lastGaugeText = 0;
+
 function render(snap) {
   if (snap !== lastSnap) pushHistory(snap); // filter re-renders reuse the snap
   lastSnap = snap;
   lastExtReports = snap.extra["extensions.by_app"] || [];
   const mem = snap.memory;
   const ratio = mem.total ? mem.used / mem.total : 0;
-  document.getElementById("mem-amount").textContent = snap.extra["human.memory_amounts"] || "";
+
+  // In the popover, per-second number churn reads as noise: the sparkline
+  // carries the live signal, the text settles every ~3 s. CPU% additionally
+  // shows a short average — the instantaneous value jumps too much to read.
+  const refreshText = !PANEL || firstRender || Date.now() - lastGaugeText > 2800;
+  if (refreshText) {
+    lastGaugeText = Date.now();
+    document.getElementById("mem-amount").textContent = snap.extra["human.memory_amounts"] || "";
+    document.getElementById("mem-sentence").textContent = snap.extra["human.memory"] || "";
+    const recent = history.cpu.slice(-5);
+    const cpuShown = PANEL && recent.length
+      ? recent.reduce((a, b) => a + b, 0) / recent.length * 100
+      : snap.cpu.aggregate_pct;
+    document.getElementById("cpu-amount").textContent = Math.round(cpuShown) + "% busy";
+    document.getElementById("cpu-sentence").textContent = snap.extra["human.cpu"] || "";
+  }
+
   const memBar = document.getElementById("mem-bar");
   memBar.className = "bar" + (mem.pressure === "Critical" ? " crit" : mem.pressure === "Warn" ? " warn" : "");
   memBar.firstElementChild.style.width = (ratio * 100).toFixed(1) + "%";
-  document.getElementById("mem-sentence").textContent = snap.extra["human.memory"] || "";
 
   const cpuPct = Math.min(snap.cpu.aggregate_pct, 100);
-  document.getElementById("cpu-amount").textContent = Math.round(snap.cpu.aggregate_pct) + "% busy";
   const cpuBar = document.getElementById("cpu-bar");
   cpuBar.className = "bar" + (cpuPct >= 75 ? " crit" : "");
   cpuBar.firstElementChild.style.width = cpuPct.toFixed(1) + "%";
-  document.getElementById("cpu-sentence").textContent = snap.extra["human.cpu"] || "";
 
   drawSpark("mem-spark",
     history.mem,

@@ -15,7 +15,6 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 tauri = { version = "2", features = ["tray-icon", "macos-private-api"] }
-tauri-plugin-positioner = { version = "2", features = ["tray-icon"] }
 window-vibrancy = "0.6"
 simon-server = { workspace = true }
 simon-plugin-api = { workspace = true }

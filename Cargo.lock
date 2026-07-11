@@ -3413,7 +3413,7 @@ checksum = "703d5c7ef118737c72f1af64ad2f6f8c5e1921f818cdcb97b8fe6fc69bf66214"
 
 [[package]]
 name = "simon-cli"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "clap",
  "libc",
@@ -3428,7 +3428,7 @@ dependencies = [
 
 [[package]]
 name = "simon-client"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "simon-plugin-api",
  "thiserror 2.0.18",
@@ -3436,7 +3436,7 @@ dependencies = [
 
 [[package]]
 name = "simon-core"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "arc-swap",
  "criterion",
@@ -3449,7 +3449,7 @@ dependencies = [
 
 [[package]]
 name = "simon-daemon"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "clap",
  "libc",
@@ -3461,7 +3461,7 @@ dependencies = [
 
 [[package]]
 name = "simon-mcp"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "anyhow",
  "rmcp",
@@ -3477,19 +3477,18 @@ dependencies = [
 
 [[package]]
 name = "simon-menubar"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "simon-plugin-api",
  "simon-server",
  "tauri",
  "tauri-build",
- "tauri-plugin-positioner",
  "window-vibrancy",
 ]
 
 [[package]]
 name = "simon-plugin-api"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "postcard",
  "serde",
@@ -3499,7 +3498,7 @@ dependencies = [
 
 [[package]]
 name = "simon-plugin-extensions"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "serde",
  "serde_json",
@@ -3509,7 +3508,7 @@ dependencies = [
 
 [[package]]
 name = "simon-server"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "axum",
  "serde",
@@ -3899,37 +3898,6 @@ dependencies = [
  "syn 2.0.118",
  "tauri-codegen",
  "tauri-utils",
-]
-
-[[package]]
-name = "tauri-plugin"
-version = "2.6.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "74be5dd4bed9afbd145e5716b5fa2ec28cbc29c34ffa61c258c9273d896c8020"
-dependencies = [
- "anyhow",
- "glob",
- "plist",
- "schemars 0.8.22",
- "serde",
- "serde_json",
- "tauri-utils",
- "walkdir",
-]
-
-[[package]]
-name = "tauri-plugin-positioner"
-version = "2.3.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "686204dc3171a2d59436e470c8ea99f08c5f5bf63ef1a40f900d6d48f433b816"
-dependencies = [
- "log",
- "serde",
- "serde_json",
- "serde_repr",
- "tauri",
- "tauri-plugin",
- "thiserror 2.0.18",
 ]
 
 [[package]]

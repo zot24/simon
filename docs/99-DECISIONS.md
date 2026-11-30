@@ -57,6 +57,12 @@ Format: one entry per decision. Status: Accepted / Superseded / Proposed. New de
 **Why**: Focus. The research itself concluded the differentiated layer is humanization/interpretation — already this project's thesis — while collection platforms are commoditized. The hub is additive, not prerequisite: the serializable-boundary rule (ADR-007) and the daemon architecture keep the door open to revisit after Phase 2 without rework.
 **Consequence**: Doc 98 is reference material only; it must not be treated as current design. Its storage findings feed the open persistence ADR below.
 
+## ADR-011 — AI usage: log-reading plugin with its own indexing thread
+**Status**: Accepted (2026-11-30)
+**Decision**: `simon-plugin-ai` reads the session logs agents already write (Claude Code, Codex, Grok, Kimi) instead of proxying API traffic. It keeps an in-memory incremental index (byte offset per file, global dedupe by response id, hourly buckets) on a dedicated thread. `collect()` only hands the latest report to the engine. The report travels in `Snapshot.extra["ai.usage"]` and is exposed again as `/api/ai`, `/api/ai/ws`, `simon ai json` and the `ai_usage` MCP tool. Prices are a dated, versioned table, and unknown models are never guessed.
+**Why**: The logs exist for every tool with zero setup. The first scan of a few GB takes seconds and must never stall a 1 s tick. One report struct keeps every frontend's numbers identical, which is the whole point of the issue: tools re-deriving usage get slightly different answers.
+**Consequence**: One-shot `simon ai` re-reads all logs (~4 s) unless `simond` is running. A persisted index waits on the persistence ADR. Registered in `simond` and `simon serve` (and the menu bar through its hub). The one-shot CLI and `simon-mcp` without a daemon embed `AiUsage` directly.
+
 ## Open questions (future ADRs)
 - **Persistence/history**: SQLite vs in-memory ring buffer; needed by trends UI and bgwatch plugin — see doc 98 storage findings (SQLite + write-through rollup tiers is the researched recommendation)
 - **Name**: `simon` availability on crates.io/homebrew; alternatives listed in 00-VISION

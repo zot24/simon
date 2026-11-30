@@ -28,12 +28,15 @@ toml = "1.1"
 rmcp = { version = "2.1", features = ["server", "macros", "transport-io"] }
 schemars = "1.0"
 anyhow = "1.0"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+memchr = "2"
 
 simon-plugin-api = { path = "crates/simon-plugin-api" }
 simon-core = { path = "crates/simon-core" }
 simon-client = { path = "crates/simon-client" }
 simon-server = { path = "crates/simon-server" }
 simon-plugin-extensions = { path = "crates/plugins/simon-plugin-extensions" }
+simon-plugin-ai = { path = "crates/plugins/simon-plugin-ai" }
 
 [workspace.lints.rust]
 unsafe_code = "deny"
@@ -41,3 +44,6 @@ unsafe_code = "deny"
 [profile.release]
 strip = true
 lto = "thin"
+# One codegen unit keeps `simon` under the 5 MB budget (ADR-006) with the
+# AI plugin in: 4.7 MB vs 5.5 MB at the default 16, for slower release builds.
+codegen-units = 1

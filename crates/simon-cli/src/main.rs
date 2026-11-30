@@ -1,3 +1,4 @@
+mod ai;
 mod render;
 
 use std::io::Write as _;
@@ -49,6 +50,11 @@ enum Cmd {
     },
     /// Which extensions are eating your RAM, inside browsers and editors
     Ext,
+    /// AI coding agents: what is running now, and tokens/cost per project and model
+    Ai {
+        #[command(subcommand)]
+        command: Option<AiCmd>,
+    },
     /// Serve the web dashboard + JSON/WebSocket API
     Serve {
         /// Address to bind (non-loopback requires --token)
@@ -58,6 +64,35 @@ enum Cmd {
         #[arg(long)]
         token: Option<String>,
     },
+}
+
+#[derive(Subcommand)]
+enum AiCmd {
+    /// Live view of running agents, updating every 2 seconds
+    Watch,
+    /// Tokens and ≈ cost over a period, grouped by project, model, subscription or tool
+    Totals {
+        /// today | 7d | 30d | all
+        #[arg(long, default_value = "7d", value_parser = parse_period)]
+        period: simon_plugin_ai::Period,
+        /// project | model | subscription | tool
+        #[arg(long, default_value = "project", value_parser = parse_group)]
+        by: simon_plugin_ai::GroupBy,
+    },
+    /// The full report as JSON (live agents + every period and grouping)
+    Json {
+        #[arg(long)]
+        pretty: bool,
+    },
+}
+
+fn parse_period(s: &str) -> Result<simon_plugin_ai::Period, String> {
+    simon_plugin_ai::Period::parse(s).ok_or_else(|| "expected today, 7d, 30d or all".to_string())
+}
+
+fn parse_group(s: &str) -> Result<simon_plugin_ai::GroupBy, String> {
+    simon_plugin_ai::GroupBy::parse(s)
+        .ok_or_else(|| "expected project, model, subscription or tool".to_string())
 }
 
 /// Where snapshots and actions come from: an embedded engine (default,
@@ -152,6 +187,30 @@ fn main() {
         return;
     }
 
+    // AI usage reads agent logs, not the process engine: its own source.
+    if let Some(Cmd::Ai { command }) = &cli.command {
+        let color = render::use_color();
+        let mut source = ai::Source::open(cli.daemon);
+        match command {
+            None => print!("{}", ai::render_live(&source.report(), color)),
+            Some(AiCmd::Watch) => ai::watch(source, color),
+            Some(AiCmd::Totals { period, by }) => {
+                print!("{}", ai::render_totals(&source.report(), *period, *by, color));
+            }
+            Some(AiCmd::Json { pretty }) => {
+                let r = source.report();
+                let out = if *pretty {
+                    serde_json::to_string_pretty(&r)
+                } else {
+                    serde_json::to_string(&r)
+                }
+                .expect("report serializes");
+                println!("{out}");
+            }
+        }
+        return;
+    }
+
     let mut backend = Backend::connect(cli.daemon);
 
     match cli.command {
@@ -178,7 +237,7 @@ fn main() {
             let snap = backend.snapshot();
             print!("{}", render::render_extensions(&snap));
         }
-        Some(Cmd::Serve { .. }) => unreachable!("handled above"),
+        Some(Cmd::Serve { .. } | Cmd::Ai { .. }) => unreachable!("handled above"),
     }
 }
 

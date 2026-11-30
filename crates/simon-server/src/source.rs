@@ -44,6 +44,7 @@ fn build_engine() -> Engine {
         .collector(MemCollector::new())
         .collector(CpuCollector::new())
         .collector(simon_plugin_extensions::ExtensionsCollector::new())
+        .collector(simon_plugin_ai::AiCollector::new())
         .enricher(GroupEnricher)
         .enricher(ClassifyEnricher)
         .enricher(HumanizeEnricher)

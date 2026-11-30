@@ -27,6 +27,8 @@ pub fn router(state: Shared) -> Router {
         .route("/api/actions", get(actions))
         .route("/api/action", post(action))
         .route("/api/ws", get(ws_upgrade))
+        .route("/api/ai", get(ai))
+        .route("/api/ai/ws", get(ai_ws_upgrade))
         .with_state(state)
 }
 
@@ -74,6 +76,74 @@ async fn snapshot(
         return *deny;
     }
     Json(&*state.hub.latest()).into_response()
+}
+
+/// The AI usage report (`Snapshot.extra["ai.usage"]`) on its own.
+/// 503 until the first scan of the agent logs finishes.
+fn ai_report(state: &AppState) -> Option<serde_json::Value> {
+    state.hub.latest().extra.get(simon_plugin_ai::EXTRA_KEY).map(|v| (**v).clone())
+}
+
+async fn ai(
+    State(state): State<Shared>,
+    Query(q): Query<TokenQuery>,
+    headers: HeaderMap,
+) -> Response {
+    if let Err(deny) = authorize(&state, &headers, &q) {
+        return *deny;
+    }
+    match ai_report(&state) {
+        Some(report) => Json(report).into_response(),
+        None => (
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(serde_json::json!({ "error": "still reading agent logs (first scan)" })),
+        )
+            .into_response(),
+    }
+}
+
+async fn ai_ws_upgrade(
+    State(state): State<Shared>,
+    Query(q): Query<TokenQuery>,
+    headers: HeaderMap,
+    upgrade: WebSocketUpgrade,
+) -> Response {
+    if let Err(deny) = authorize(&state, &headers, &q) {
+        return *deny;
+    }
+    upgrade.on_upgrade(move |socket| ai_ws_session(socket, state))
+}
+
+/// Pushes `{"type":"ai","data":<report>}` each time the report is rebuilt
+/// (every few seconds), skipping snapshots that carry the same report.
+async fn ai_ws_session(mut socket: WebSocket, state: Shared) {
+    let mut snapshots = state.hub.snapshots.clone();
+    let mut last_sent: Option<i64> = None;
+    loop {
+        if let Some(report) = ai_report(&state) {
+            let generated = report.get("generated_at").and_then(|v| v.as_i64());
+            if generated != last_sent {
+                last_sent = generated;
+                let msg = serde_json::json!({ "type": "ai", "data": report });
+                if socket.send(Message::text(msg.to_string())).await.is_err() {
+                    return;
+                }
+            }
+        }
+        tokio::select! {
+            changed = snapshots.changed() => {
+                if changed.is_err() {
+                    return;
+                }
+                snapshots.borrow_and_update();
+            }
+            incoming = socket.recv() => {
+                if !matches!(incoming, Some(Ok(_))) {
+                    return;
+                }
+            }
+        }
+    }
 }
 
 async fn actions(

@@ -15,6 +15,7 @@ simon-core = { workspace = true }
 simon-client = { workspace = true }
 simon-plugin-api = { workspace = true, features = ["wire"] }
 simon-plugin-extensions = { workspace = true }
+simon-plugin-ai = { workspace = true }
 rmcp = { workspace = true }
 tokio = { workspace = true }
 schemars = { workspace = true }

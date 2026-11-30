@@ -13,6 +13,7 @@ path = "src/main.rs"
 [dependencies]
 simon-core = { workspace = true }
 simon-plugin-extensions = { workspace = true }
+simon-plugin-ai = { workspace = true }
 simon-client = { workspace = true }
 simon-server = { workspace = true }
 simon-plugin-api = { workspace = true, features = ["wire"] }

@@ -15,6 +15,8 @@ simon/
 │   ├── simon-menubar/             # Phase 4 — Tauri menu bar / desktop app
 │   ├── simon-mcp/                 # Phase 4 — MCP server for Claude Code integration
 │   └── plugins/
+│       ├── simon-plugin-extensions/ # per-extension RAM inside editors/browsers — see 07
+│       ├── simon-plugin-ai/       # AI agent usage from local agent logs — see 08
 │       ├── simon-plugin-cron/     # future — see 07
 │       └── simon-plugin-bgwatch/  # future — see 07
 └── docs/

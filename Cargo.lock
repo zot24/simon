@@ -3421,6 +3421,7 @@ dependencies = [
  "serde_json",
  "simon-client",
  "simon-core",
+ "simon-plugin-ai",
  "simon-plugin-api",
  "simon-plugin-extensions",
  "simon-server",
@@ -3455,6 +3456,7 @@ dependencies = [
  "libc",
  "simon-client",
  "simon-core",
+ "simon-plugin-ai",
  "simon-plugin-api",
  "simon-plugin-extensions",
 ]
@@ -3470,6 +3472,7 @@ dependencies = [
  "serde_json",
  "simon-client",
  "simon-core",
+ "simon-plugin-ai",
  "simon-plugin-api",
  "simon-plugin-extensions",
  "tokio",
@@ -3484,6 +3487,19 @@ dependencies = [
  "tauri",
  "tauri-build",
  "window-vibrancy",
+]
+
+[[package]]
+name = "simon-plugin-ai"
+version = "0.1.3"
+dependencies = [
+ "chrono",
+ "memchr",
+ "serde",
+ "serde_json",
+ "simon-plugin-api",
+ "sysinfo",
+ "toml 1.1.2+spec-1.1.0",
 ]
 
 [[package]]
@@ -3515,6 +3531,7 @@ dependencies = [
  "serde_json",
  "simon-client",
  "simon-core",
+ "simon-plugin-ai",
  "simon-plugin-api",
  "simon-plugin-extensions",
  "thiserror 2.0.18",

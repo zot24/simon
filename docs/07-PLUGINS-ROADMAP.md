@@ -98,6 +98,7 @@ Contents: crate template, the three traits with a worked example (a "top disk us
 ## Prioritization suggestion
 
 1. **extensions** — ✅ **Tier 0 implemented 2026-07-05** (`crates/plugins/simon-plugin-extensions`): per-extension rows for VS Code-family editors (argv/exe path matching, `Helper (Plugin)` binary discriminator, nearest-ancestor inheritance, package.json display names), per-browser "All extensions" aggregate via `--extension-process`, Raycast single bucket, honest fidelity notes everywhere; surfaced in `simon ext` and the dashboard's "Inside your apps" section. Obsidian intentionally absent — its plugins are in-renderer JS, unattributable externally (see out-of-scope above). Tier 1 (CDP per-extension naming for Chromium) remains future work.
+   **ai** — ✅ implemented 2026-11-30 (`crates/plugins/simon-plugin-ai`, issue #1): live agents and token/cost totals from local Claude Code, Codex, Grok and Kimi logs. See [08-AI-USAGE.md](08-AI-USAGE.md).
 2. **cron** — most differentiated, high "for dummies" value, pure-parse (low risk)
 3. **battery** — menu bar app wants it (Phase 4 synergy)
 4. **bgwatch** — killer feature with notifiers, but needs history plumbing → after persistence ADR

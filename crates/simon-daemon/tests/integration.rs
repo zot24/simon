@@ -30,7 +30,15 @@ fn spawn_daemon() -> DaemonGuard {
         std::process::id()
     ));
     let _ = std::fs::remove_file(&socket);
+    // Empty HOME: the AI plugin must not index the developer's real agent
+    // logs (seconds of CPU in a debug build) during protocol tests.
+    let home = std::env::temp_dir().join(format!("simond-test-home-{}-{n}", std::process::id()));
+    let _ = std::fs::create_dir_all(&home);
     let child = Command::new(env!("CARGO_BIN_EXE_simond"))
+        .env("HOME", &home)
+        .env_remove("CLAUDE_CONFIG_DIR")
+        .env_remove("CODEX_HOME")
+        .env_remove("KIMI_SHARE_DIR")
         .arg("--socket")
         .arg(&socket)
         .spawn()

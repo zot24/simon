@@ -116,9 +116,19 @@ pub struct QuitAppRequest {
     pub force: bool,
 }
 
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub struct AiUsageRequest {
+    /// "today", "7d" (default), "30d" or "all"
+    pub period: Option<String>,
+    /// "project" (default), "model", "subscription" or "tool"
+    pub by: Option<String>,
+}
+
 #[derive(Clone)]
 pub struct SimonServer {
     backend: std::sync::Arc<Backend>,
+    /// Embedded AI usage index, built on first use when there is no daemon.
+    ai: std::sync::Arc<Mutex<Option<simon_plugin_ai::AiUsage>>>,
     // Read by the #[tool_handler] macro expansion; rustc's dead-code lint
     // can't see through it.
     #[allow(dead_code)]
@@ -129,6 +139,7 @@ impl SimonServer {
     pub fn new() -> Self {
         Self {
             backend: std::sync::Arc::new(Backend::detect()),
+            ai: std::sync::Arc::new(Mutex::new(None)),
             tool_router: Self::tool_router(),
         }
     }
@@ -162,6 +173,38 @@ impl SimonServer {
                     )
                 }),
         }
+    }
+}
+
+fn tokens(n: u64) -> String {
+    match n {
+        0..1_000 => n.to_string(),
+        1_000..1_000_000 => format!("{:.1}k", n as f64 / 1e3),
+        1_000_000..1_000_000_000 => format!("{:.1}M", n as f64 / 1e6),
+        _ => format!("{:.2}B", n as f64 / 1e9),
+    }
+}
+
+fn usd(c: &simon_plugin_ai::Cost, u: &simon_plugin_ai::Usage) -> String {
+    match c.known_usd(u.total()) {
+        None => "unpriced".to_string(),
+        Some(v) if c.unpriced_tokens > 0 => format!("at least ${v:.2}"),
+        Some(v) => format!("${v:.2}"),
+    }
+}
+
+impl SimonServer {
+    fn ai_report(&self) -> Result<simon_plugin_ai::AiReport, McpError> {
+        if let Backend::Daemon = *self.backend {
+            let snap = self.backend.snapshot()?;
+            return simon_plugin_ai::from_snapshot(&snap).ok_or_else(|| {
+                internal("simond is still reading agent logs (first scan); try again shortly")
+            });
+        }
+        let mut guard = self.ai.lock().expect("ai lock");
+        let usage = guard.get_or_insert_with(simon_plugin_ai::AiUsage::new);
+        usage.refresh();
+        Ok(usage.report())
     }
 }
 
@@ -274,6 +317,68 @@ impl SimonServer {
     }
 
     #[tool(
+        description = "AI coding agent usage, read from local Claude Code / Codex / Grok / Kimi logs: the agents running now (project, model, effort, state, tokens) and token + approximate API-price cost totals for a period, grouped by project, model, subscription or tool.",
+        annotations(title = "AI agent usage", read_only_hint = true, destructive_hint = false)
+    )]
+    fn ai_usage(
+        &self,
+        Parameters(req): Parameters<AiUsageRequest>,
+    ) -> Result<CallToolResult, McpError> {
+        use simon_plugin_ai::{GroupBy, Period};
+        let period = req.period.as_deref().map_or(Some(Period::Week), Period::parse).ok_or_else(
+            || McpError::invalid_params("period must be today, 7d, 30d or all", None),
+        )?;
+        let by = req.by.as_deref().map_or(Some(GroupBy::Project), GroupBy::parse).ok_or_else(
+            || McpError::invalid_params("by must be project, model, subscription or tool", None),
+        )?;
+        let r = self.ai_report()?;
+        let mut lines = vec![format!("Running agents: {}", r.agents.len())];
+        for a in &r.agents {
+            lines.push(format!(
+                "- {} in {} — {} ({} effort), {}; {} tok/min; session {} tokens, {}",
+                a.tool.label(),
+                a.project,
+                a.model.as_deref().unwrap_or("model unknown"),
+                a.effort.as_deref().unwrap_or("unknown"),
+                a.state.label(),
+                tokens(a.tokens_per_min),
+                tokens(a.session.total()),
+                usd(&a.session_cost, &a.session),
+            ));
+        }
+        if let Some(t) = r.period(period) {
+            lines.push(String::new());
+            lines.push(format!(
+                "{} by {}: {} tokens, {} at API list prices (as of {}){}",
+                period.key(),
+                by.key(),
+                tokens(t.total.total()),
+                usd(&t.cost, &t.total),
+                r.prices.as_of,
+                t.subscription_usd
+                    .map(|s| format!("; subscriptions cost ${s:.2} over this period"))
+                    .unwrap_or_default(),
+            ));
+            for row in t.by.get(by.key()).into_iter().flatten().take(15) {
+                lines.push(format!(
+                    "- {}: {} tokens ({} in, {} out, {} cache read, {} cache write), {}{}",
+                    row.label,
+                    tokens(row.usage.total()),
+                    tokens(row.usage.input),
+                    tokens(row.usage.output),
+                    tokens(row.usage.cache_read),
+                    tokens(row.usage.cache_write),
+                    usd(&row.cost, &row.usage),
+                    row.subscription_usd
+                        .map(|s| format!(", ${s:.2} of subscription"))
+                        .unwrap_or_default(),
+                ));
+            }
+        }
+        Ok(CallToolResult::success(vec![ContentBlock::text(lines.join("\n"))]))
+    }
+
+    #[tool(
         description = "Quit an app (graceful; force=true to SIGKILL after a graceful attempt failed). Refuses system processes and simon itself. Frees the memory the app was using.",
         annotations(
             title = "Quit app",
@@ -309,7 +414,8 @@ impl ServerHandler for SimonServer {
             .with_server_info(implementation)
             .with_instructions(
                 "simon: a human-friendly system monitor. Call system_overview first \
-                 for the digest; use quit_app only when the user asks to close something."
+                 for the digest; ai_usage for AI agent tokens and cost; use quit_app \
+                 only when the user asks to close something."
                     .to_string(),
             )
     }

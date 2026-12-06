@@ -3413,7 +3413,7 @@ checksum = "703d5c7ef118737c72f1af64ad2f6f8c5e1921f818cdcb97b8fe6fc69bf66214"
 
 [[package]]
 name = "simon-cli"
-version = "0.1.3"
+version = "0.2.0"
 dependencies = [
  "clap",
  "libc",
@@ -3429,7 +3429,7 @@ dependencies = [
 
 [[package]]
 name = "simon-client"
-version = "0.1.3"
+version = "0.2.0"
 dependencies = [
  "simon-plugin-api",
  "thiserror 2.0.18",
@@ -3437,7 +3437,7 @@ dependencies = [
 
 [[package]]
 name = "simon-core"
-version = "0.1.3"
+version = "0.2.0"
 dependencies = [
  "arc-swap",
  "criterion",
@@ -3450,7 +3450,7 @@ dependencies = [
 
 [[package]]
 name = "simon-daemon"
-version = "0.1.3"
+version = "0.2.0"
 dependencies = [
  "clap",
  "libc",
@@ -3463,7 +3463,7 @@ dependencies = [
 
 [[package]]
 name = "simon-mcp"
-version = "0.1.3"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "rmcp",
@@ -3480,7 +3480,7 @@ dependencies = [
 
 [[package]]
 name = "simon-menubar"
-version = "0.1.3"
+version = "0.2.0"
 dependencies = [
  "simon-plugin-api",
  "simon-server",
@@ -3491,7 +3491,7 @@ dependencies = [
 
 [[package]]
 name = "simon-plugin-ai"
-version = "0.1.3"
+version = "0.2.0"
 dependencies = [
  "chrono",
  "memchr",
@@ -3504,7 +3504,7 @@ dependencies = [
 
 [[package]]
 name = "simon-plugin-api"
-version = "0.1.3"
+version = "0.2.0"
 dependencies = [
  "postcard",
  "serde",
@@ -3514,7 +3514,7 @@ dependencies = [
 
 [[package]]
 name = "simon-plugin-extensions"
-version = "0.1.3"
+version = "0.2.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -3524,7 +3524,7 @@ dependencies = [
 
 [[package]]
 name = "simon-server"
-version = "0.1.3"
+version = "0.2.0"
 dependencies = [
  "axum",
  "serde",

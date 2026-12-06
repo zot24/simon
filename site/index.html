@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>simon — a system monitor that speaks in apps, not processes</title>
+<meta name="description" content="simon is a Rust system monitor for macOS. It groups processes into the apps you recognize, and shows what every AI coding agent on the machine is doing and spending. CLI, daemon, HTTP/WebSocket API and MCP from one engine.">
+<meta property="og:title" content="simon — a system monitor that speaks in apps, not processes">
+<meta property="og:description" content="Processes grouped into apps. AI coding agents with tokens and cost. One Rust engine behind a CLI, a daemon, an HTTP/WebSocket API and MCP.">
+<meta property="og:type" content="website">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="index.html" aria-label="simon home">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="2" width="28" height="28" rx="8" fill="#3fb96f"/><path d="M8 20 L13 14 L18 17 L24 10" stroke="#0f1115" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      simon
+    </a>
+    <nav aria-label="Main">
+      <a class="opt" href="#shows">What it shows</a>
+      <a class="opt" href="#interfaces">Interfaces</a>
+      <a href="#install">Install</a>
+      <a href="docs/index.html">Docs</a>
+      <a href="https://github.com/zot24/simon">GitHub</a>
+    </nav>
+    <span class="ver">v0.2.0</span>
+  </div>
+</header>
+
+<main>
+
+<div class="hero">
+  <div class="wrap">
+    <p class="eyebrow"><b>●</b> Rust · macOS · MIT OR Apache-2.0</p>
+    <h1>The system monitor that speaks in <em>apps</em>, not processes.</h1>
+    <p class="lede">
+      simon groups the hundreds of processes on your Mac into <strong>the apps you recognize</strong>,
+      says in plain language whether anything is wrong, and shows what every
+      <strong>AI coding agent</strong> on the machine is doing and spending.
+      One engine, behind a CLI, a daemon, an HTTP/WebSocket API and MCP.
+    </p>
+    <div class="cta">
+      <div class="install">
+        <span class="ps">$</span>
+        <code>brew install zot24/tap/simon</code>
+        <button class="copy" type="button" data-copy="brew install zot24/tap/simon">copy</button>
+      </div>
+      <a class="btn primary" href="docs/index.html">Read the docs</a>
+      <a class="btn" href="https://github.com/zot24/simon">Source on GitHub</a>
+    </div>
+    <p class="fine">Installs <code>simon</code>, <code>simond</code> and <code>simon-mcp</code>, built from source. No account, no telemetry.</p>
+
+    <div class="term">
+      <div class="tabs" role="tablist" aria-label="Example commands" hidden>
+        <button role="tab" id="t-apps" aria-controls="p-apps">simon</button>
+        <button role="tab" id="t-ai" aria-controls="p-ai">simon ai</button>
+        <button role="tab" id="t-totals" aria-controls="p-totals">simon ai totals</button>
+        <button role="tab" id="t-api" aria-controls="p-api">curl /api/ai</button>
+      </div>
+<pre id="p-apps" role="tabpanel" aria-labelledby="t-apps" tabindex="0"><span class="ps">$</span> <span class="cmd">simon</span>
+Memory: █████████████░░░░░ 11.4 GB of 16.0 GB — memory is fine
+CPU:    ███░░░░░░░░░░░░░░░ 19% busy — plenty of headroom
+
+<span class="hd">APP                     MEMORY   CPU  WHAT IS IT?</span>
+Brave Browser           3.8 GB    4%  🟢 your app · 41 processes
+Visual Studio Code      2.1 GB   12%  🟢 your app · 23 processes
+Docker Desktop          1.4 GB    3%  🟢 your app · 9 processes
+Slack                   714 MB    0%  🟢 your app · 7 processes
+Ghostty                 388 MB    1%  🟢 your app · 3 processes
+mds_stores              254 MB    0%  ⚙️ background
+Raycast                 144 MB    0%  🟢 your app · 4 processes
+
+<span class="ps">$</span> <span class="cmd">simon quit slack</span>
+Quit Slack? It's using 714 MB. [y/N]</pre>
+<pre id="p-ai" role="tabpanel" aria-labelledby="t-ai" tabindex="0"><span class="ps">$</span> <span class="cmd">simon ai</span>
+AI agents — 4 running, 2 working   <span class="dim">(≈ costs at API list prices as of 2026-11-30)</span>
+
+<span class="hd">TOOL         PROJECT      MODEL             EFFORT  STATE    TOK/MIN          CONTEXT  SESSION    ≈ COST</span>
+Claude Code  api-gateway  claude-opus-5-5   high    working   213.9k    89.6k/1M   9%    16.4M     $9.41
+Claude Code  web          claude-fable-5-2  high    working   105.7k   114.6k/1M  11%    31.8M    $18.20
+Codex        api-gateway  gpt-5.5           medium  waiting        —  61.2k/400k  15%     4.1M     $2.07
+Grok         infra        grok-4.7-build    —       idle           —                —   122.4M    $26.18
+
+Today: 83.0M tokens · ≈ $41.37
+Top projects: api-gateway $19.02 · web $18.20 · infra $4.15
+<span class="dim">(`simon ai totals --period 7d --by model` for more)</span></pre>
+<pre id="p-totals" role="tabpanel" aria-labelledby="t-totals" tabindex="0"><span class="ps">$</span> <span class="cmd">simon ai totals --period 7d --by model</span>
+Last 7 days · by model   <span class="dim">(≈ cost at API list prices as of 2026-11-30)</span>
+
+<span class="hd">MODEL                 INPUT    OUTPUT   CACHE W   CACHE R     TOTAL  ≈ API COST</span>
+claude-opus-5-5        4.1k    612.0k      3.2M    141.8M    145.6M      $56.62
+claude-fable-5-2       1.3k    388.5k      1.6M     44.9M     46.9M      $40.53
+gpt-5.5              310.2k    201.7k         0     18.3M     18.8M      $11.92
+grok-4.7-build         1.2M     96.4k         0      9.1M     10.4M       $2.70
+acme-coder-1          12.0k      3.1k         0         0     15.1k           —
+TOTAL                  1.5M      1.3M      4.8M    214.1M    221.7M      ≥ $112
+
+<span class="dim"># acme-coder-1 is not in the price table, so its cost is "—", never a guess.</span></pre>
+<pre id="p-api" role="tabpanel" aria-labelledby="t-api" tabindex="0"><span class="ps">$</span> <span class="cmd">simon serve &amp;</span>
+<span class="ps">$</span> <span class="cmd">curl -s localhost:9090/api/ai | jq '.agents[0]'</span>
+{
+  <span class="k">"tool"</span>: <span class="s">"claude"</span>,
+  <span class="k">"pid"</span>: <span class="n">78170</span>,
+  <span class="k">"model"</span>: <span class="s">"claude-opus-5-5"</span>,
+  <span class="k">"effort"</span>: <span class="s">"high"</span>,
+  <span class="k">"project"</span>: <span class="s">"api-gateway"</span>,
+  <span class="k">"project_path"</span>: <span class="s">"~/code/api-gateway"</span>,
+  <span class="k">"state"</span>: <span class="s">"working"</span>,
+  <span class="k">"tokens_per_min"</span>: <span class="n">213900</span>,
+  <span class="k">"context_used"</span>: <span class="n">89600</span>,
+  <span class="k">"context_window"</span>: <span class="n">1000000</span>,
+  <span class="k">"session"</span>: { <span class="k">"input"</span>: <span class="n">2114</span>, <span class="k">"output"</span>: <span class="n">187402</span>, <span class="k">"cache_write"</span>: <span class="n">612880</span>, <span class="k">"cache_read"</span>: <span class="n">15597604</span>, <span class="k">"cache_write_1h"</span>: <span class="n">0</span> },
+  <span class="k">"session_cost"</span>: { <span class="k">"usd"</span>: <span class="n">9.41</span>, <span class="k">"unpriced_tokens"</span>: <span class="n">0</span> }
+}</pre>
+    </div>
+    <p class="caption">Sample output in simon's real format. App and project names are placeholders.</p>
+  </div>
+</div>
+
+<section id="shows">
+  <div class="wrap">
+    <p class="kicker">What it shows</p>
+    <h2>Two questions, answered in numbers you can check.</h2>
+    <p class="sub">What is using this machine, and what are the agents on it costing me. Other monitors answer the first with a list of 550 rows and leave the second to each vendor's dashboard.</p>
+
+    <div class="grid">
+      <div class="card">
+        <span class="tag"><b>simon</b> · simon watch</span>
+        <h3>Apps, not processes</h3>
+        <p>Helper, renderer and GPU processes fold into the app that owns them: one “Brave Browser — 3.8 GB · 41 processes” row, not 41 “Brave Helper” rows.</p>
+        <p>Group totals match <code>ps</code> aggregation within about 10%, and a group's process count matches <code>pgrep</code>.</p>
+      </div>
+      <div class="card">
+        <span class="tag"><b>simon quit</b> · --all</span>
+        <h3>Plain language, with labels</h3>
+        <p>Every row says what it is: your app, background, or system. System items stay hidden until you pass <code>--all</code>, and they are read-only.</p>
+        <p><code>simon quit Slack</code> asks first, quits gracefully, and refuses system processes and simon itself.</p>
+      </div>
+      <div class="card">
+        <span class="tag"><b>simon ai</b> · watch · totals · json</span>
+        <h3>A <code>top</code> for AI coding agents</h3>
+        <p>Claude Code, Codex, Grok and Kimi, read from the session logs they already write: model, effort, state, tokens per minute, context used, session cost. Totals by project, model, subscription or tool.</p>
+        <p>Each response is counted once, by its response id, across streamed lines and subagent copies. Totals match a by-hand sum of the raw logs to the token.</p>
+      </div>
+      <div class="card">
+        <span class="tag"><b>simon ext</b></span>
+        <h3>Inside browsers and editors</h3>
+        <p>Memory used by extensions, per host app. Where the host says which process belongs to which extension, simon attributes it.</p>
+        <p>Where it doesn't, simon says so and lists what is installed. It never guesses a number.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="interfaces">
+  <div class="wrap">
+    <p class="kicker">Interfaces</p>
+    <h2>One engine. Five ways in.</h2>
+    <p class="sub">Everything is one <code>Snapshot</code> struct built by one engine. The CLI embeds it, the daemon shares it, and JSON only appears at the edge.</p>
+
+    <div class="flow" role="img" aria-label="Collectors feed the engine, which builds a snapshot served to the CLI, the daemon, the HTTP server, the MCP server and the menu bar app.">
+      <div class="col">
+        <span>Collect</span>
+        <div class="node"><b>processes · CPU · memory</b><small>sysinfo, about 1 s ticks</small></div>
+        <div class="node"><b>extensions</b><small>browsers and editors</small></div>
+        <div class="node"><b>agent logs</b><small>~/.claude · ~/.codex · ~/.grok · ~/.kimi</small></div>
+      </div>
+      <div class="arrow" aria-hidden="true">→</div>
+      <div class="col">
+        <span>Engine</span>
+        <div class="node core">
+          <b>simon-core</b>
+          <small>plugins: Collector · Enricher · Actor</small>
+          <ol><li>group into apps</li><li>classify</li><li>humanize</li><li>Snapshot</li></ol>
+        </div>
+      </div>
+      <div class="arrow" aria-hidden="true">→</div>
+      <div class="col">
+        <span>Serve</span>
+        <div class="node"><b>simon</b><small>CLI: text and JSON</small></div>
+        <div class="node"><b>simond</b><small>Unix socket, postcard frames</small></div>
+        <div class="node"><b>simon serve</b><small>HTTP · WebSocket · dashboard</small></div>
+        <div class="node"><b>simon-mcp</b><small>MCP over stdio</small></div>
+        <div class="node"><b>simon-menubar</b><small>Tauri tray app</small></div>
+      </div>
+    </div>
+
+    <div class="table wide">
+      <table>
+        <thead><tr><th>Surface</th><th>Start it</th><th>Speaks</th><th>Use it for</th></tr></thead>
+        <tbody>
+          <tr><td>CLI</td><td><code>simon</code> · <code>simon watch</code> · <code>simon json</code></td><td class="m">Text, JSON</td><td class="m">Terminals and scripts. Needs no daemon.</td></tr>
+          <tr><td>Daemon</td><td><code>simond</code>, then <code>simon --daemon …</code></td><td class="m">postcard over a Unix socket, mode 0600</td><td class="m">One warm engine for many clients. Answers in about 0.1 s.</td></tr>
+          <tr><td>HTTP API</td><td><code>simon serve</code></td><td class="m">JSON, WebSocket, bearer token off loopback</td><td class="m">Dashboards, other tools, other machines.</td></tr>
+          <tr><td>MCP</td><td><code>claude mcp add simon -- simon-mcp</code></td><td class="m">MCP over stdio, 5 tools</td><td class="m">Asking an agent why the machine is slow, or what it has spent.</td></tr>
+          <tr><td>Menu bar</td><td><code>brew install --cask zot24/tap/simon-menubar</code></td><td class="m">Native tray popover</td><td class="m">A glance, without a terminal.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section id="numbers">
+  <div class="wrap">
+    <p class="kicker">Measured</p>
+    <h2>Budgets, enforced by benches and tripwire tests.</h2>
+    <p class="sub">Measured on Apple Silicon with about 550 live processes and 3.9 GB of agent logs.</p>
+    <div class="stats">
+      <div class="stat"><b>≈ 5 ms</b><span>per full engine tick</span><small>Budget: 50 ms</small></div>
+      <div class="stat"><b>30–60 ms</b><span>per AI usage refresh</span><small>2,284 log files; only new bytes are read</small></div>
+      <div class="stat"><b>4.7 MB</b><span><code>simon</code> release binary</span><small>Budget: 5 MB. <code>simond</code> is 1.7 MB</small></div>
+      <div class="stat"><b>≈ 34 MB</b><span><code>simond</code> memory</span><small>Including the AI index; under 1% of a core when idle</small></div>
+    </div>
+  </div>
+</section>
+
+<section id="local">
+  <div class="wrap">
+    <p class="kicker">Local by design</p>
+    <h2>It reads your machine. It tells no one.</h2>
+    <p class="sub">A monitor sees everything, so the rules are strict and short.</p>
+    <ul class="rules">
+      <li><strong>No telemetry, no account.</strong> The only outbound request simon can make is a Telegram alert, and only if you configure one.</li>
+      <li><strong>Read-only on agent data.</strong> Only usage fields are parsed. Message text is skipped by the parser and never kept. No agent file is ever written.</li>
+      <li><strong>Loopback by default.</strong> <code>simon serve</code> binds 127.0.0.1. Binding anywhere else requires <code>--token</code>.</li>
+      <li><strong>The socket is yours.</strong> <code>simond</code>'s Unix socket is mode 0600, because it can quit apps.</li>
+      <li><strong>A skip list.</strong> Folders under <code>[ai] skip</code> are dropped before indexing, for client work you don't want counted.</li>
+      <li><strong>No invented prices.</strong> The price table is dated and versioned. A model that isn't in it shows “—”.</li>
+    </ul>
+  </div>
+</section>
+
+<section id="install">
+  <div class="wrap">
+    <p class="kicker">Install</p>
+    <h2>One line, then one word.</h2>
+    <p class="sub">The formula builds from source, so Homebrew installs Rust as a build dependency. The menu bar app is a separate cask, prebuilt for Apple Silicon.</p>
+    <div class="cols">
+      <div>
+        <h3>Homebrew</h3>
+        <div class="code"><pre><span class="ps">$ </span>brew install zot24/tap/simon
+<span class="ps">$ </span>simon                 <span class="c"># what is using this Mac</span>
+<span class="ps">$ </span>simon ai              <span class="c"># what the agents are doing</span></pre></div>
+        <p>Optional: the menu bar app, and the MCP server for Claude Code.</p>
+        <div class="code"><pre><span class="ps">$ </span>brew install --cask zot24/tap/simon-menubar
+<span class="ps">$ </span>claude mcp add simon -- simon-mcp</pre></div>
+      </div>
+      <div>
+        <h3>From source</h3>
+        <div class="code"><pre><span class="ps">$ </span>git clone https://github.com/zot24/simon
+<span class="ps">$ </span>cd simon
+<span class="ps">$ </span>cargo install --path crates/simon-cli
+<span class="ps">$ </span>cargo install --path crates/simon-daemon
+<span class="ps">$ </span>cargo install --path crates/simon-mcp</pre></div>
+        <p>Needs Rust 1.86 or newer. Next: the <a href="docs/index.html#quickstart">quickstart</a>, the <a href="docs/index.html#api">HTTP API</a>, or <a href="docs/index.html#ai">how AI usage is counted</a>.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>simon · MIT OR Apache-2.0</span>
+    <a href="docs/index.html">Docs</a>
+    <a href="https://github.com/zot24/simon">GitHub</a>
+    <a href="https://github.com/zot24/simon/releases">Releases</a>
+    <a href="https://github.com/zot24/simon/blob/main/docs/99-DECISIONS.md">Decision log</a>
+    <span class="sp">This page loads no third-party resources.</span>
+  </div>
+</footer>
+
+<script src="assets/site.js" defer></script>
+</body>
+</html>

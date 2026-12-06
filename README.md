@@ -20,7 +20,18 @@ Quality gates: 80 tests, clippy-clean, criterion perf budgets, and a
 (`.sentrux/rules.toml` encodes the ADR boundaries; `sentrux gate` compares
 against the saved baseline).
 
+## Install
+
+```bash
+brew install zot24/tap/simon                 # simon, simond, simon-mcp
+brew install --cask zot24/tap/simon-menubar  # menu bar app (Apple Silicon)
+```
+
+Website and docs: <https://zot24.github.io/simon/> (source in [`site/`](site/)).
+
 ## Quickstart
+
+From a checkout:
 
 ```bash
 cargo build --release
@@ -42,7 +53,7 @@ shared pages count once per process, same as `ps`, slightly above what
 Activity Monitor's "Memory" column shows.
 
 Perf (Apple Silicon, ~550 live processes): full tick ≈ 5 ms (budget 50 ms),
-snapshot encode ≈ 5 µs, release binary ≈ 1.1 MB. Budgets are enforced by
+snapshot encode ≈ 5 µs, `simon` release binary ≈ 4.7 MB (budget 5 MB). Budgets are enforced by
 `cargo bench -p simon-core` and tripwire tests.
 
 ## Workspace

@@ -1,0 +1,396 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>simon docs — install, CLI, AI usage, daemon, HTTP API, MCP</title>
+<meta name="description" content="Documentation for simon: installation, CLI reference, how AI agent usage is counted, the simond daemon, the HTTP and WebSocket API, the MCP server, and configuration.">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="../index.html" aria-label="simon home">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="2" width="28" height="28" rx="8" fill="#3fb96f"/><path d="M8 20 L13 14 L18 17 L24 10" stroke="#0f1115" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      simon
+    </a>
+    <nav aria-label="Main">
+      <a class="opt" href="../index.html">Overview</a>
+      <a href="index.html" aria-current="page">Docs</a>
+      <a href="https://github.com/zot24/simon">GitHub</a>
+    </nav>
+    <span class="ver">v0.2.0</span>
+  </div>
+</header>
+
+<div class="wrap docs">
+
+<aside class="toc" aria-label="On this page">
+  <p>Start</p>
+  <ul>
+    <li><a href="#install">Install</a></li>
+    <li><a href="#quickstart">Quickstart</a></li>
+  </ul>
+  <p>Reference</p>
+  <ul>
+    <li><a href="#cli">CLI</a></li>
+    <li><a href="#ai">AI usage</a></li>
+    <li><a href="#daemon">Daemon</a></li>
+    <li><a href="#api">HTTP API</a></li>
+    <li><a href="#mcp">MCP server</a></li>
+    <li><a href="#config">Configuration</a></li>
+    <li><a href="#json">JSON shapes</a></li>
+  </ul>
+  <p>More</p>
+  <ul>
+    <li><a href="#limits">Known limits</a></li>
+    <li><a href="#design">Design docs</a></li>
+  </ul>
+</aside>
+
+<main class="doc">
+  <h1>Documentation</h1>
+  <p class="lede">Everything you need to run simon, script it, and build on it. For the reasoning behind the design, see the <a href="#design">design docs</a> in the repository.</p>
+
+  <section id="install">
+    <h2>Install</h2>
+    <h3>Homebrew</h3>
+    <div class="code"><pre><span class="ps">$ </span>brew install zot24/tap/simon</pre></div>
+    <p>This installs three binaries, built from source (Homebrew pulls in Rust as a build dependency):</p>
+    <dl>
+      <dt>simon</dt><dd>The CLI. It embeds the engine, so it needs nothing else running.</dd>
+      <dt>simond</dt><dd>The optional daemon: one warm engine shared by every client.</dd>
+      <dt>simon-mcp</dt><dd>The MCP server for Claude Code and other MCP clients.</dd>
+    </dl>
+    <h3>Menu bar app</h3>
+    <div class="code"><pre><span class="ps">$ </span>brew install --cask zot24/tap/simon-menubar</pre></div>
+    <p>A prebuilt tray app for Apple Silicon. It is ad-hoc signed, not notarized, so macOS may ask you to confirm the first launch.</p>
+    <h3>From source</h3>
+    <div class="code"><pre><span class="ps">$ </span>git clone https://github.com/zot24/simon &amp;&amp; cd simon
+<span class="ps">$ </span>cargo install --path crates/simon-cli
+<span class="ps">$ </span>cargo install --path crates/simon-daemon   <span class="c"># optional</span>
+<span class="ps">$ </span>cargo install --path crates/simon-mcp      <span class="c"># optional</span></pre></div>
+    <p>Needs Rust 1.86 or newer. simon is built and tested on macOS. The collection code is portable, but Linux and Windows are untested.</p>
+  </section>
+
+  <section id="quickstart">
+    <h2>Quickstart</h2>
+    <div class="code"><pre><span class="ps">$ </span>simon                    <span class="c"># one snapshot: memory, CPU, apps by memory</span>
+<span class="ps">$ </span>simon watch              <span class="c"># the same, live, every second</span>
+<span class="ps">$ </span>simon quit slack         <span class="c"># graceful quit; asks first</span>
+<span class="ps">$ </span>simon ai                 <span class="c"># running AI agents and today's spend</span>
+<span class="ps">$ </span>simon ai totals --period 7d --by model
+<span class="ps">$ </span>simon serve              <span class="c"># dashboard + API on http://127.0.0.1:9090</span></pre></div>
+    <p>To share one engine between several clients, run the daemon and add <code>--daemon</code> to any command:</p>
+    <div class="code"><pre><span class="ps">$ </span>simond &amp;
+<span class="ps">$ </span>simon --daemon ai        <span class="c"># instant: the daemon keeps the log index warm</span></pre></div>
+  </section>
+
+  <section id="cli">
+    <h2>CLI</h2>
+    <p>Global options work on every command:</p>
+    <dl>
+      <dt>--all</dt><dd>Include system items. They are hidden by default because they are safe to ignore, and they stay read-only.</dd>
+      <dt>--daemon</dt><dd>Ask a running <code>simond</code> instead of collecting in-process.</dd>
+      <dt>-V, --version</dt><dd>Print the version.</dd>
+    </dl>
+
+    <h3><code>simon</code></h3>
+    <p>One snapshot: a memory line and a CPU line in plain language, then apps sorted by memory. Each row has the app's memory, CPU, a label (your app, background, system) and its process count.</p>
+
+    <h3><code>simon watch</code></h3>
+    <p>The same view, redrawn about once a second.</p>
+
+    <h3><code>simon quit &lt;name&gt;</code></h3>
+    <p>Quits an app by name. The match is case-insensitive and partial, so <code>simon quit slack</code> works. simon asks for confirmation, then quits the app gracefully.</p>
+    <dl>
+      <dt>--force</dt><dd>Force-quit instead. Use it after a graceful quit failed.</dd>
+      <dt>-y, --yes</dt><dd>Skip the confirmation prompt.</dd>
+    </dl>
+    <p>simon refuses to quit anything that is part of macOS, and refuses to quit itself.</p>
+
+    <h3><code>simon json</code></h3>
+    <p>The full snapshot as JSON, for scripts. Add <code>--pretty</code> to indent it. See <a href="#json">JSON shapes</a>.</p>
+    <div class="code"><pre><span class="ps">$ </span>simon json | jq -r '.apps[:5][] | "\(.display_name)\t\(.human.mem)"'</pre></div>
+
+    <h3><code>simon ext</code></h3>
+    <p>Memory used by extensions inside browsers and editors, per host app. When the host does not say which process belongs to which extension, simon reports the total for all extension processes and lists the installed extensions, without guessing a split.</p>
+
+    <h3><code>simon ai</code></h3>
+    <p>Running AI coding agents and today's spend. See <a href="#ai">AI usage</a> for what each column means.</p>
+    <dl>
+      <dt>simon ai watch</dt><dd>The live view, refreshed every 2 seconds.</dd>
+      <dt>simon ai totals</dt><dd>Tokens and approximate cost over a period.<br><code>--period today|7d|30d|all</code> (default <code>7d</code>)<br><code>--by project|model|subscription|tool</code> (default <code>project</code>)</dd>
+      <dt>simon ai json</dt><dd>The full report: live agents plus every period and grouping. Add <code>--pretty</code> to indent it.</dd>
+    </dl>
+    <div class="note"><p>Without <code>--daemon</code>, each <code>simon ai</code> command reads all agent logs first. With about 4 GB of logs that takes about 4 seconds. With <code>--daemon</code> the answer is immediate.</p></div>
+
+    <h3><code>simon serve</code></h3>
+    <p>Serves the web dashboard and the <a href="#api">HTTP API</a>.</p>
+    <dl>
+      <dt>--bind &lt;addr&gt;</dt><dd>Address to bind. Default <code>127.0.0.1:9090</code>. A non-loopback address requires <code>--token</code>.</dd>
+      <dt>--token &lt;token&gt;</dt><dd>Bearer token that protects the API.</dd>
+      <dt>--daemon</dt><dd>Serve a running <code>simond</code>'s data instead of collecting in-process.</dd>
+    </dl>
+  </section>
+
+  <section id="ai">
+    <h2>AI usage</h2>
+    <p>simon reads the session logs that Claude Code, Codex, Grok and Kimi already write. It de-duplicates them, prices them, and serves one report to every frontend. Nothing is sent anywhere, and no agent file is ever written.</p>
+
+    <h3>Where the data comes from</h3>
+    <div class="table wide"><table>
+      <thead><tr><th>Tool</th><th>Logs</th><th>Counted as</th></tr></thead>
+      <tbody>
+        <tr><td>Claude Code</td><td class="m"><code>~/.claude/projects/**/*.jsonl</code>, including <code>subagents/</code></td><td class="m">One response per <code>message.id</code>, at its largest. A response streams over several lines, and subagent logs repeat parent responses.</td></tr>
+        <tr><td>Codex</td><td class="m"><code>~/.codex/sessions/**</code> and <code>archived_sessions/**</code></td><td class="m">One <code>token_usage_record</code> per <code>response_id</code>. Older logs only have cumulative totals: simon counts the growth between them.</td></tr>
+        <tr><td>Grok</td><td class="m"><code>~/.grok/sessions/&lt;cwd&gt;/&lt;id&gt;/updates.jsonl</code></td><td class="m">Per turn and per model. Cost comes from xAI's own <code>costUsdTicks</code>, because Grok Build models have no published API price.</td></tr>
+        <tr><td>Kimi</td><td class="m"><code>~/.kimi/sessions/&lt;hash&gt;/&lt;id&gt;/wire.jsonl</code></td><td class="m">One <code>StatusUpdate</code> per <code>message_id</code>. The format comes from the kimi-cli sources and is not yet checked against real logs.</td></tr>
+      </tbody>
+    </table></div>
+    <p><code>CLAUDE_CONFIG_DIR</code>, <code>CODEX_HOME</code> and <code>KIMI_SHARE_DIR</code> are honoured when set.</p>
+
+    <h3>Columns</h3>
+    <dl>
+      <dt>PROJECT</dt><dd>The git repository of the agent's working folder. Worktrees fold into their main repository. Two repositories with the same folder name are shown by path.</dd>
+      <dt>STATE</dt><dd><code>working</code>: the log was written in the last 20 s. <code>waiting</code>: a turn finished in the last 15 min, so the agent is probably waiting for you. <code>idle</code>: anything older.</dd>
+      <dt>TOK/MIN</dt><dd>Every token kind, over the last 5 minutes.</dd>
+      <dt>CONTEXT</dt><dd>The last main-thread prompt size over the model's context window.</dd>
+      <dt>SESSION</dt><dd>All tokens in this session so far.</dd>
+      <dt>≈ COST</dt><dd>What those tokens would cost at API list prices. On a subscription you pay the subscription, not this number.</dd>
+    </dl>
+    <p>A running process is matched to its session through what the tool itself records (Claude's <code>sessions/&lt;pid&gt;.json</code>, Grok's <code>active_sessions.json</code>, or the log file the process holds open), never by folder alone. Several agents often share one folder.</p>
+
+    <h3>Prices</h3>
+    <p>One dated, versioned table in <code>pricing.rs</code>, in USD per million tokens. The header of every view prints its date. Costs are computed per request, because long-prompt tiers depend on that request's prompt size.</p>
+    <ul>
+      <li>Cache reads and cache writes are priced separately from fresh input, including Anthropic's 5-minute and 1-hour write tiers.</li>
+      <li>A model that is missing from the table is never guessed. Its tokens count as <code>unpriced_tokens</code>, its cost shows “—”, and a total that mixes priced and unpriced tokens shows “≥ $x”.</li>
+    </ul>
+
+    <h3>Subscriptions</h3>
+    <p>Tell simon what you pay, and <code>--by subscription</code> shows it next to the API-priced cost. The key is a tool name, or <code>tool:plan</code> as Codex reports it.</p>
+    <div class="code"><pre><span class="c"># ~/.simon/config.toml</span>
+[ai.subscriptions.claude]
+name = <span class="s">"Claude Max"</span>
+monthly_usd = <span class="n">200</span>
+
+[ai.subscriptions.<span class="s">"codex:plus"</span>]
+monthly_usd = <span class="n">20</span></pre></div>
+    <p>The cost for a period is monthly × days ÷ 30.44. Each project or model row gets a share in proportion to its API-priced cost.</p>
+  </section>
+
+  <section id="daemon">
+    <h2>Daemon</h2>
+    <p><code>simond</code> collects once and serves every client over a Unix socket. Use it when more than one thing reads simon (a status bar, a dashboard, an agent), or when you want <code>simon ai</code> to answer immediately.</p>
+    <div class="code"><pre><span class="ps">$ </span>simond                        <span class="c"># foreground, logs to stderr</span>
+<span class="ps">$ </span>simond --socket /tmp/x.sock   <span class="c"># another socket path</span>
+<span class="ps">$ </span>simon --daemon watch          <span class="c"># any command, against the daemon</span></pre></div>
+    <dl>
+      <dt>Socket</dt><dd><code>$XDG_RUNTIME_DIR/simon.sock</code>, or <code>~/.simon/simon.sock</code>. Mode 0600: the socket can quit apps, so file permissions are the access control.</dd>
+      <dt>Protocol</dt><dd>Length-prefixed <a href="https://github.com/jamesmunns/postcard">postcard</a> frames. JSON exists only at the edges. Rust clients use the <code>simon-client</code> crate.</dd>
+      <dt>Cadence</dt><dd>About 1 s while a client is subscribed, 3 s when idle. The AI log index refreshes every 5 s on its own thread.</dd>
+      <dt>Slow clients</dt><dd>A slow reader gets the latest snapshot and never holds the engine back.</dd>
+      <dt>Crashes</dt><dd>A socket left behind by a dead daemon is detected and replaced.</dd>
+    </dl>
+    <p>To start it at login, see the launchd example in <a href="https://github.com/zot24/simon/blob/main/crates/simon-daemon/README.md">the daemon README</a>.</p>
+  </section>
+
+  <section id="api">
+    <h2>HTTP API</h2>
+    <p><code>simon serve</code> listens on <code>127.0.0.1:9090</code> and serves the dashboard at <code>/</code>.</p>
+    <div class="table"><table>
+      <thead><tr><th>Endpoint</th><th>Returns</th></tr></thead>
+      <tbody>
+        <tr><td><code>GET /api/snapshot</code></td><td class="m">The latest <a href="#json">snapshot</a>.</td></tr>
+        <tr><td><code>GET /api/ws</code></td><td class="m">WebSocket. <code>{"type":"snapshot","data":…}</code> on connect and on every tick, plus <code>{"type":"event","event":…,"data":…}</code> for discrete events.</td></tr>
+        <tr><td><code>GET /api/ai</code></td><td class="m">The <a href="#json">AI report</a> alone. <code>503</code> while the first log scan runs.</td></tr>
+        <tr><td><code>GET /api/ai/ws</code></td><td class="m">WebSocket. <code>{"type":"ai","data":…}</code> each time the report is rebuilt (every 5 s).</td></tr>
+        <tr><td><code>GET /api/actions</code></td><td class="m">The actions this engine can run, with their parameters.</td></tr>
+        <tr><td><code>POST /api/action</code></td><td class="m">Runs one action, such as <code>quit-app</code>.</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3>Auth</h3>
+    <p>On loopback there is none. To bind any other address you must pass <code>--token</code>, and every request must then present it as <code>Authorization: Bearer &lt;token&gt;</code> or <code>?token=&lt;token&gt;</code>.</p>
+    <div class="code"><pre><span class="ps">$ </span>simon serve --bind 0.0.0.0:9090 --token "$SIMON_TOKEN"
+<span class="ps">$ </span>curl -s -H "Authorization: Bearer $SIMON_TOKEN" http://mac.local:9090/api/ai</pre></div>
+
+    <h3>Examples</h3>
+    <div class="code"><pre><span class="c"># the five biggest apps</span>
+<span class="ps">$ </span>curl -s localhost:9090/api/snapshot | jq -r '.apps[:5][] | "\(.human.mem)\t\(.display_name)"'
+
+<span class="c"># agents that are working right now</span>
+<span class="ps">$ </span>curl -s localhost:9090/api/ai | jq '.agents[] | select(.state == "working") | {project, model, tokens_per_min}'
+
+<span class="c"># this week's cost per project</span>
+<span class="ps">$ </span>curl -s localhost:9090/api/ai | jq '.totals."7d".by.project[] | {label, usd: .cost.usd}'</pre></div>
+
+    <h3>Actions</h3>
+    <p>Ask what is available, then post one. App ids come from <code>apps[].id</code> in the snapshot.</p>
+    <div class="code"><pre><span class="ps">$ </span>curl -s localhost:9090/api/actions
+[{"action":"quit-app","label":"Quit app","destructive":true,
+  "params":[{"name":"group_id","ty":"GroupId","required":true},
+            {"name":"force","ty":"Bool","required":false}]}]
+
+<span class="ps">$ </span>curl -s -X POST localhost:9090/api/action -H 'content-type: application/json' \
+    -d '{"action":"quit-app","params":{"group_id":{"GroupId":"10252201280916468323"}}}'</pre></div>
+  </section>
+
+  <section id="mcp">
+    <h2>MCP server</h2>
+    <p><code>simon-mcp</code> is a stdio MCP server. The client starts it on demand, and it exits with the session. It asks a running <code>simond</code> when there is one, and otherwise collects in-process.</p>
+    <div class="code"><pre><span class="ps">$ </span>claude mcp add simon -- simon-mcp               <span class="c"># this project</span>
+<span class="ps">$ </span>claude mcp add --scope user simon -- simon-mcp  <span class="c"># every project</span></pre></div>
+    <div class="table wide"><table>
+      <thead><tr><th>Tool</th><th>Arguments</th><th>Returns</th></tr></thead>
+      <tbody>
+        <tr><td><code>system_overview</code></td><td class="m">none</td><td class="m">Memory state, CPU state and the top 5 apps, in one paragraph.</td></tr>
+        <tr><td><code>list_apps</code></td><td class="m"><code>include_system?</code></td><td class="m">Every app group by memory: name, memory, CPU, label, process count.</td></tr>
+        <tr><td><code>app_detail</code></td><td class="m"><code>name</code></td><td class="m">One app: memory, CPU, pids, and its extensions when it hosts any.</td></tr>
+        <tr><td><code>ai_usage</code></td><td class="m"><code>period?</code>, <code>by?</code></td><td class="m">Running agents, plus tokens and approximate cost for the period.</td></tr>
+        <tr><td><code>quit_app</code></td><td class="m"><code>name</code>, <code>force?</code></td><td class="m">Quits an app. Marked destructive, so clients ask first. Refuses system processes and simon itself.</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section id="config">
+    <h2>Configuration</h2>
+    <p>One optional file, <code>~/.simon/config.toml</code>. Every key is optional.</p>
+    <div class="code"><pre><span class="c"># Alerts, sent by `simon serve`. At most one message per rule every 15 minutes.</span>
+notify_on = [<span class="s">"pressure_critical"</span>, <span class="s">"app_over_gb:4"</span>]
+
+[telegram]
+bot_token = <span class="s">"…"</span>
+chat_id = <span class="s">"…"</span>
+
+[ai]
+skip = [<span class="s">"~/clients/secret"</span>]        <span class="c"># never read usage from these folders</span>
+
+[ai.subscriptions.claude]
+name = <span class="s">"Claude Max"</span>
+monthly_usd = <span class="n">200</span></pre></div>
+    <dl>
+      <dt>notify_on</dt><dd><code>pressure_critical</code>: memory pressure reached critical. <code>app_over_gb:N</code>: an app crossed N GB.</dd>
+      <dt>[telegram]</dt><dd>Where alerts go. This is the only outbound network request simon makes.</dd>
+      <dt>[ai] skip</dt><dd>Records whose working folder is under a listed path are dropped before indexing.</dd>
+      <dt>[ai.subscriptions.*]</dt><dd>See <a href="#ai">Subscriptions</a>.</dd>
+    </dl>
+    <h3>Environment</h3>
+    <dl>
+      <dt>XDG_RUNTIME_DIR</dt><dd>Where the daemon socket lives, when set.</dd>
+      <dt>CLAUDE_CONFIG_DIR</dt><dd>Claude Code's folder, instead of <code>~/.claude</code>.</dd>
+      <dt>CODEX_HOME</dt><dd>Codex's folder, instead of <code>~/.codex</code>.</dd>
+      <dt>KIMI_SHARE_DIR</dt><dd>Kimi's folder, instead of <code>~/.kimi</code>.</dd>
+    </dl>
+  </section>
+
+  <section id="json">
+    <h2>JSON shapes</h2>
+    <h3>Snapshot</h3>
+    <p>From <code>simon json</code>, <code>/api/snapshot</code> and <code>/api/ws</code>. Plugins add their data under <code>extra</code>.</p>
+    <div class="code"><pre>{
+  <span class="k">"seq"</span>: <span class="n">4211</span>,
+  <span class="k">"taken_at"</span>: { <span class="k">"secs_since_epoch"</span>: <span class="n">1796007765</span>, <span class="k">"nanos_since_epoch"</span>: <span class="n">0</span> },
+  <span class="k">"memory"</span>: { <span class="k">"total"</span>: <span class="n">17179869184</span>, <span class="k">"used"</span>: <span class="n">12240656384</span>, <span class="k">"available"</span>: <span class="n">4939212800</span>,
+              <span class="k">"swap_used"</span>: <span class="n">0</span>, <span class="k">"pressure"</span>: <span class="s">"Ok"</span> },
+  <span class="k">"cpu"</span>: { <span class="k">"aggregate_pct"</span>: <span class="n">19.2</span>, <span class="k">"per_core"</span>: [<span class="c">/* … */</span>], <span class="k">"core_count"</span>: <span class="n">10</span> },
+  <span class="k">"apps"</span>: [{
+    <span class="k">"id"</span>: <span class="s">"10252201280916468323"</span>,
+    <span class="k">"display_name"</span>: <span class="s">"Slack"</span>,
+    <span class="k">"kind"</span>: { <span class="k">"UserApp"</span>: { <span class="k">"bundle_path"</span>: <span class="s">"/Applications/Slack.app"</span> } },
+    <span class="k">"pids"</span>: [<span class="n">25880</span>, <span class="n">26075</span>], <span class="k">"root_pid"</span>: <span class="n">25880</span>,
+    <span class="k">"cpu_pct"</span>: <span class="n">0.25</span>, <span class="k">"mem_bytes"</span>: <span class="n">694386688</span>,
+    <span class="k">"human"</span>: { <span class="k">"mem"</span>: <span class="s">"694 MB"</span>, <span class="k">"cpu"</span>: <span class="s">"barely using the processor"</span>,
+               <span class="k">"summary"</span>: <span class="s">"694 MB across 7 processes"</span> }
+  }],
+  <span class="k">"extra"</span>: {
+    <span class="k">"human.memory"</span>: <span class="s">"Memory is fine"</span>,
+    <span class="k">"human.cpu"</span>: <span class="s">"19% busy — plenty of headroom"</span>,
+    <span class="k">"extensions.by_app"</span>: [<span class="c">/* … */</span>],
+    <span class="k">"ai.usage"</span>: { <span class="c">/* the AI report, below; absent until the first scan finishes */</span> }
+  }
+}</pre></div>
+
+    <h3>AI report</h3>
+    <p>From <code>simon ai json</code>, <code>/api/ai</code>, <code>/api/ai/ws</code> and <code>extra["ai.usage"]</code>.</p>
+    <div class="code"><pre>{
+  <span class="k">"generated_at"</span>: <span class="n">1796007765</span>,                  <span class="c">// unix seconds</span>
+  <span class="k">"prices"</span>: { <span class="k">"as_of"</span>: <span class="s">"2026-11-30"</span>, <span class="k">"version"</span>: <span class="n">1</span> },
+  <span class="k">"index"</span>: { <span class="k">"files"</span>: <span class="n">2291</span>, <span class="k">"bytes"</span>: <span class="n">3905860448</span>, <span class="k">"records"</span>: <span class="n">50081</span>,
+             <span class="k">"first_scan_ms"</span>: <span class="n">3785</span>, <span class="k">"last_refresh_ms"</span>: <span class="n">56</span> },
+  <span class="k">"agents"</span>: [{
+    <span class="k">"tool"</span>: <span class="s">"claude"</span>,                           <span class="c">// claude | codex | grok | kimi</span>
+    <span class="k">"pid"</span>: <span class="n">78170</span>, <span class="k">"session_id"</span>: <span class="s">"…"</span>,
+    <span class="k">"model"</span>: <span class="s">"claude-opus-5-5"</span>, <span class="k">"effort"</span>: <span class="s">"high"</span>,
+    <span class="k">"project"</span>: <span class="s">"api-gateway"</span>, <span class="k">"project_path"</span>: <span class="s">"~/code/api-gateway"</span>,
+    <span class="k">"state"</span>: <span class="s">"working"</span>,                         <span class="c">// working | waiting | idle</span>
+    <span class="k">"tokens_per_min"</span>: <span class="n">213900</span>,
+    <span class="k">"context_used"</span>: <span class="n">89600</span>, <span class="k">"context_window"</span>: <span class="n">1000000</span>,
+    <span class="k">"session"</span>: { <span class="k">"input"</span>: <span class="n">0</span>, <span class="k">"output"</span>: <span class="n">0</span>, <span class="k">"cache_write"</span>: <span class="n">0</span>, <span class="k">"cache_read"</span>: <span class="n">0</span>, <span class="k">"cache_write_1h"</span>: <span class="n">0</span> },
+    <span class="k">"session_cost"</span>: { <span class="k">"usd"</span>: <span class="n">9.41</span>, <span class="k">"unpriced_tokens"</span>: <span class="n">0</span> },
+    <span class="k">"last_activity"</span>: <span class="n">1796007760</span>
+  }],
+  <span class="k">"totals"</span>: {                                   <span class="c">// today | 7d | 30d | all</span>
+    <span class="k">"7d"</span>: {
+      <span class="k">"since"</span>: <span class="n">1795402965</span>, <span class="k">"total"</span>: { <span class="c">/* Usage */</span> }, <span class="k">"cost"</span>: { <span class="c">/* Cost */</span> },
+      <span class="k">"subscription_usd"</span>: <span class="n">46.0</span>,                 <span class="c">// null when none is configured</span>
+      <span class="k">"by"</span>: {                                   <span class="c">// project | model | subscription | tool</span>
+        <span class="k">"project"</span>: [{ <span class="k">"key"</span>: <span class="s">"~/code/api-gateway"</span>, <span class="k">"label"</span>: <span class="s">"api-gateway"</span>,
+                      <span class="k">"usage"</span>: { <span class="c">/* Usage */</span> }, <span class="k">"cost"</span>: { <span class="c">/* Cost */</span> },
+                      <span class="k">"subscription_usd"</span>: <span class="n">12.3</span> }]
+      }
+    }
+  },
+  <span class="k">"subscriptions"</span>: [{ <span class="k">"key"</span>: <span class="s">"claude"</span>, <span class="k">"tool"</span>: <span class="s">"claude"</span>, <span class="k">"name"</span>: <span class="s">"Claude Max"</span>, <span class="k">"monthly_usd"</span>: <span class="n">200</span> }]
+}</pre></div>
+    <p><code>Usage.input</code> is always fresh, uncached input. Cache reads and writes are separate fields, whatever convention the source tool uses. Each table keeps its top 40 rows and folds the rest into one “N more” row.</p>
+  </section>
+
+  <section id="limits">
+    <h2>Known limits</h2>
+    <ul>
+      <li>Memory figures are summed RSS, the same as <code>ps</code>. Shared pages count once per process, so totals sit slightly above Activity Monitor's “Memory” column.</li>
+      <li>AI totals are bucketed by UTC hour. “today” starts at local midnight to the hour, so time zones with a half-hour offset are off by 30 minutes.</li>
+      <li>Grok logs usage per turn, not per call, and does not record context size. Its CONTEXT column shows “—”.</li>
+      <li>The AI index lives in memory. Without the daemon, every <code>simon ai</code> run reads the logs again.</li>
+      <li>The web dashboard has no AI panel yet. The endpoints for one are ready.</li>
+      <li>The menu bar app is prebuilt for Apple Silicon only.</li>
+    </ul>
+  </section>
+
+  <section id="design">
+    <h2>Design docs</h2>
+    <p>The repository keeps its reasoning next to the code. Start with the architecture, then the decision log.</p>
+    <div class="table"><table>
+      <thead><tr><th>Doc</th><th>What it covers</th></tr></thead>
+      <tbody>
+        <tr><td><a href="https://github.com/zot24/simon/blob/main/docs/00-VISION.md">Vision</a></td><td class="m">The problem, the audience, and how simon differs from htop, btop and Activity Monitor.</td></tr>
+        <tr><td><a href="https://github.com/zot24/simon/blob/main/docs/01-ARCHITECTURE.md">Architecture</a></td><td class="m">Crate graph, communication model, data model, performance budgets.</td></tr>
+        <tr><td><a href="https://github.com/zot24/simon/blob/main/docs/02-PLUGIN-API.md">Plugin API</a></td><td class="m">The <code>Collector</code>, <code>Enricher</code> and <code>Actor</code> traits, and their stability rules.</td></tr>
+        <tr><td><a href="https://github.com/zot24/simon/blob/main/docs/04-PHASE-2-DAEMON.md">Daemon</a></td><td class="m">The socket server, the frame protocol, multi-client subscribe.</td></tr>
+        <tr><td><a href="https://github.com/zot24/simon/blob/main/docs/05-PHASE-3-SERVER-WEB.md">Server and dashboard</a></td><td class="m">HTTP and WebSocket server, dashboard UX, notifiers.</td></tr>
+        <tr><td><a href="https://github.com/zot24/simon/blob/main/docs/08-AI-USAGE.md">AI usage</a></td><td class="m">Log sources, de-duplication rules, prices, the full JSON schema.</td></tr>
+        <tr><td><a href="https://github.com/zot24/simon/blob/main/docs/99-DECISIONS.md">Decision log</a></td><td class="m">Every architectural decision, and why.</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+</main>
+
+</div>
+
+<footer>
+  <div class="wrap">
+    <span>simon · MIT OR Apache-2.0</span>
+    <a href="../index.html">Overview</a>
+    <a href="https://github.com/zot24/simon">GitHub</a>
+    <a href="https://github.com/zot24/simon/releases">Releases</a>
+    <span class="sp">This page loads no third-party resources.</span>
+  </div>
+</footer>
+
+<script src="../assets/site.js" defer></script>
+</body>
+</html>
